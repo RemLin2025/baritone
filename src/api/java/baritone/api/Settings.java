@@ -393,9 +393,15 @@ public final class Settings {
 
     /**
      * Sprint jump along straight stretches of path, up single block steps and down small hills. Every jump is simulated
-     * first and only happens if it lands back on the path without fall damage.
+     * first and only happens if it lands back on the path without fall damage. Open ground gets crossed by jumping too, see
+     * {@link #straightLines}. Uses up food faster than running does.
      */
-    public final Setting<Boolean> sprintJumping = new Setting<>(false);
+    public final Setting<Boolean> sprintJumping = new Setting<>(true);
+
+    /**
+     * Cross open ground in a straight line at any angle, instead of only in the 8 directions that paths are made of
+     */
+    public final Setting<Boolean> straightLines = new Setting<>(true);
 
     /**
      * Also sprint jump along flat diagonal stretches of path when {@link #sprintJumping} is enabled.
@@ -828,6 +834,11 @@ public final class Settings {
      * The list on the Mine page of Baritone's menu
      */
     public final Setting<List<Block>> menuMineList = new Setting<>(new ArrayList<>());
+
+    /**
+     * Lists that were saved on the Mine page of Baritone's menu, by name
+     */
+    public final Setting<Map<String, List<Block>>> menuMinePresets = new Setting<>(new HashMap<>());
 
     /**
      * When true, the player will remain with its existing look direction as often as possible.

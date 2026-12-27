@@ -123,7 +123,10 @@ final class SprintJump {
     }
 
     private static boolean solidFloor(IPlayerContext ctx, BlockPos pos) {
-        BlockState state = ctx.world().getBlockState(pos);
+        return solidFloor(ctx, pos, ctx.world().getBlockState(pos));
+    }
+
+    static boolean solidFloor(IPlayerContext ctx, BlockPos pos, BlockState state) {
         // ice/slime change friction, soul sand/honey/farmland aren't full height, and hopping on magma without sneaking hurts
         return state.getBlock().getFriction() == 0.6F && state.getBlock().getSpeedFactor() == 1.0F && state.getBlock().getJumpFactor() == 1.0F
                 && !state.is(Blocks.MAGMA_BLOCK) && state.isCollisionShapeFullBlock(ctx.world(), pos);

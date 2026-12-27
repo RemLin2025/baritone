@@ -99,6 +99,15 @@ public class PathExecutor implements IPathExecutor, Helper {
         if (pathPosition >= path.length()) {
             return true; // stop bugging me, I'm done
         }
+        if (flight == null) {
+            pathPosition = behavior.beeline.tick(path, pathPosition, canSprint());
+            if (behavior.beeline.isRunning()) {
+                sprintNextTick = canSprint();
+                ticksOnCurrent = 0;
+                ticksAway = 0;
+                return ctx.player().onGround();
+            }
+        }
         Movement movement = (Movement) path.movements().get(pathPosition);
         BetterBlockPos whereAmI = ctx.playerFeet();
         if (!movement.getValidPositions().contains(whereAmI)) {
@@ -344,6 +353,12 @@ public class PathExecutor implements IPathExecutor, Helper {
         return true;
     }
 
+    private boolean canSprint() {
+        // same thing CalculationContext.canSprint works out. this used to build a whole context every tick to read it,
+        // which means a chunk provider, a ToolSet, an inventory scan and two enchantment scans for one boolean
+        return Baritone.settings().allowSprint.value && ctx.player().getFoodData().getFoodLevel() > 6;
+    }
+
     private boolean shouldSprintNextTick() {
         boolean requested = behavior.baritone.getInputOverrideHandler().isInputForcedDown(Input.SPRINT);
 
@@ -351,9 +366,7 @@ public class PathExecutor implements IPathExecutor, Helper {
         behavior.baritone.getInputOverrideHandler().setInputForceState(Input.SPRINT, false);
 
         // first and foremost, if allowSprint is off, or if we don't have enough hunger, don't try and sprint
-        // same thing CalculationContext.canSprint works out. this used to build a whole context every tick to read it,
-        // which means a chunk provider, a ToolSet, an inventory scan and two enchantment scans for one boolean
-        if (!Baritone.settings().allowSprint.value || ctx.player().getFoodData().getFoodLevel() <= 6) {
+        if (!canSprint()) {
             return false;
         }
         IMovement current = path.movements().get(pathPosition);

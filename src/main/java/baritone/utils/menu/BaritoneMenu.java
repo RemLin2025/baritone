@@ -42,6 +42,7 @@ import net.minecraft.world.level.block.Block;
 
 import java.util.*;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import static baritone.utils.menu.MenuWidgets.*;
 
@@ -64,6 +65,19 @@ public final class BaritoneMenu extends Screen {
 
         Page(String title) {
             this.title = title;
+        }
+    }
+
+    /**
+     * What the text box and the rows of the Mine page are for
+     */
+    private enum Mode {
+        LIST("What to mine, such as: diamonds, oak logs"), LOAD("Find a preset"), SAVE("Name for this preset");
+
+        private final String hint;
+
+        Mode(String hint) {
+            this.hint = hint;
         }
     }
 
@@ -99,6 +113,12 @@ public final class BaritoneMenu extends Screen {
     private EditBox amount;
     private FlatButton mine;
     private FlatButton play;
+    private FlatButton clear;
+    private FlatButton save;
+    private FlatButton presets;
+    private Mode mode = Mode.LIST;
+    private List<Block> cleared; // to bring back
+    private String deleting; // the preset that's about to be deleted
     private boolean confirming;
 
     public BaritoneMenu(Baritone baritone) {
@@ -137,6 +157,7 @@ public final class BaritoneMenu extends Screen {
         for (Page each : Page.values()) {
             addRenderableWidget(new FlatButton(this.panelX, navY, SIDEBAR_WIDTH, each.title, Style.NAV, () -> page == each, () -> {
                 page = each;
+                this.mode = Mode.LIST;
                 this.typed = "";
                 rebuildWidgets();
             }));
@@ -157,26 +178,45 @@ public final class BaritoneMenu extends Screen {
     // Mine
 
     private void minePage() {
-        this.input = box(this.x, this.y, this.w, "What to mine, such as: diamonds, oak logs", 4096);
+        this.input = box(this.x, this.y, this.w, this.mode.hint, this.mode == Mode.SAVE ? 32 : 4096);
         this.input.setValue(this.typed);
         this.input.setResponder(value -> {
             this.typed = value;
             showMineRows();
         });
         this.submit = () -> {
-            if (this.rows.getSelected() != null) {
+            if (this.mode == Mode.SAVE) {
+                savePreset(this.typed);
+            } else if (this.rows.getSelected() != null) {
                 this.rows.getSelected().open();
             } else {
                 addTyped();
             }
         };
         final int footer = this.bottom - 20;
-        this.rows = addRenderableWidget(new Rows(this.x, this.y + 20 + GAP, this.w, footer - 2 * GAP - this.y - 20));
+        final int tools = footer - 20 - GAP;
+        this.rows = addRenderableWidget(new Rows(this.x, this.y + 20 + GAP, this.w, tools - 2 * GAP - this.y - 20));
+
+        final int third = (this.w - 2 * GAP) / 3;
+        this.presets = button(this.x, tools, third, this.mode == Mode.LIST ? "Presets" : "Back", Style.QUIET, () -> mineMode(this.mode == Mode.LIST ? Mode.LOAD : Mode.LIST));
+        this.save = button(this.x + third + GAP, tools, third, this.mode == Mode.SAVE ? "Save" : "Save preset", Style.QUIET, () -> {
+            if (this.mode == Mode.SAVE) {
+                savePreset(this.typed);
+            } else if (this.mode == Mode.LOAD || addTyped()) {
+                mineMode(Mode.SAVE);
+            }
+        });
+        this.clear = button(this.x + this.w - third, tools, third, "Clear list", Style.QUIET, () -> {
+            final List<Block> before = mineList();
+            setMineList(this.cleared == null ? new ArrayList<>() : this.cleared);
+            this.cleared = mineList().isEmpty() ? before : null;
+            mineMode(Mode.LIST);
+        });
 
         this.amount = box(this.x, footer, 74, "How many?", 5);
         final int buttons = this.w - 74 - 2 * GAP;
         this.mine = button(this.x + 74 + GAP, footer, buttons / 2, "Mine", Style.PRIMARY, () -> {
-            if (addTyped()) {
+            if (this.mode != Mode.LIST || addTyped()) {
                 final int limit = number(this.amount);
                 onClose();
                 run("stop");
@@ -186,7 +226,7 @@ public final class BaritoneMenu extends Screen {
         });
         this.primary = this.mine;
         this.play = button(this.x + this.w - (buttons - buttons / 2), footer, buttons - buttons / 2, "Play for me", Style.QUIET, () -> {
-            if (addTyped()) {
+            if (this.mode != Mode.LIST || addTyped()) {
                 onClose();
                 run("stop");
                 baritone.getRoutineProcess().start(wanted());
@@ -205,6 +245,10 @@ public final class BaritoneMenu extends Screen {
 
     private void showMineRows() {
         this.rows.clear();
+        if (this.mode != Mode.LIST) {
+            showPresets();
+            return;
+        }
         if (this.typed.isBlank()) {
             for (BlockSearch.Kind kind : this.search.kindsOf(mineList())) {
                 final String was = this.typedAs.get(kind.blocks().get(0));
@@ -239,6 +283,67 @@ public final class BaritoneMenu extends Screen {
                 this.rows.add(new Row(kind.icon(), kind.name(), 0, match.corrected() ? "for \"" + match.typed() + "\"" : "", TEXT, this::addTyped, null));
             }
         }
+    }
+
+    private void mineMode(Mode mode) {
+        this.mode = mode;
+        this.typed = "";
+        this.deleting = null;
+        rebuildWidgets();
+    }
+
+    private static Map<String, List<Block>> presets() {
+        return Baritone.settings().menuMinePresets.value;
+    }
+
+    private void showPresets() {
+        final String wanted = this.typed.trim().toLowerCase(Locale.ROOT);
+        for (String name : new TreeSet<>(presets().keySet())) {
+            if (this.mode == Mode.LOAD && !name.toLowerCase(Locale.ROOT).contains(wanted)) {
+                continue;
+            }
+            final List<BlockSearch.Kind> kinds = this.search.kindsOf(presets().get(name));
+            final String detail = name.equals(this.deleting) ? "Click x again to delete" : this.mode == Mode.SAVE ? "Click to replace"
+                    : kinds.stream().map(BlockSearch.Kind::name).collect(Collectors.joining(", "));
+            this.rows.add(new Row(kinds.isEmpty() ? null : kinds.get(0).icon(), name, 0, detail, TEXT, () -> {
+                if (this.mode == Mode.SAVE) {
+                    savePreset(name);
+                } else {
+                    setMineList(new ArrayList<>(presets().get(name)));
+                    mineMode(Mode.LIST);
+                }
+            }, () -> {
+                if (name.equals(this.deleting)) {
+                    this.deleting = null;
+                    setPreset(name, null);
+                } else {
+                    this.deleting = name;
+                }
+                showMineRows();
+            }));
+        }
+        if (this.mode == Mode.LOAD && !wanted.isEmpty()) {
+            this.rows.highlight(0);
+        }
+    }
+
+    private void savePreset(String typedName) {
+        final String name = typedName.replaceAll("[,>\\s]+", " ").trim(); // the settings file uses these
+        if (!name.isEmpty()) {
+            setPreset(name, new ArrayList<>(mineList()));
+            mineMode(Mode.LOAD); // shows that it's there
+        }
+    }
+
+    private static void setPreset(String name, List<Block> blocks) {
+        final Map<String, List<Block>> presets = new HashMap<>(presets());
+        if (blocks == null) {
+            presets.remove(name);
+        } else {
+            presets.put(name, blocks);
+        }
+        Baritone.settings().menuMinePresets.value = presets; // a new map, because the default one has to stay empty
+        SettingsUtil.save(Baritone.settings());
     }
 
     /**
@@ -388,7 +493,8 @@ public final class BaritoneMenu extends Screen {
         setting(0, "Act like a player", "Only in worlds that you host", Baritone.settings().playerHabits);
         setting(1, "Smooth camera", "Turn gradually, without snapping", Baritone.settings().smoothLook);
         setting(2, "Free look", "Look around while it walks", Baritone.settings().freeLook);
-        setting(3, "Save tools", "Stop before a tool breaks", Baritone.settings().itemSaver);
+        setting(3, "Jump while running", "Faster, but uses more food", Baritone.settings().sprintJumping);
+        setting(4, "Save tools", "Stop before a tool breaks", Baritone.settings().itemSaver);
     }
 
     private void setting(int row, String label, String detail, Settings.Setting<Boolean> setting) {
@@ -496,7 +602,15 @@ public final class BaritoneMenu extends Screen {
         this.pause.active = busy;
         this.pause.setMessage(Component.literal(isPaused() ? "Resume" : "Pause"));
         if (page == Page.MINE) {
-            this.mine.active = !mineList().isEmpty() || !this.typed.isBlank();
+            final boolean typing = this.mode == Mode.LIST && !this.typed.isBlank();
+            if (!mineList().isEmpty()) {
+                this.cleared = null;
+            }
+            this.mine.active = !mineList().isEmpty() || typing;
+            this.save.active = this.mode == Mode.SAVE ? !this.typed.isBlank() : this.mine.active;
+            this.presets.active = !presets().isEmpty() || this.mode != Mode.LIST;
+            this.clear.active = !mineList().isEmpty() || this.cleared != null;
+            this.clear.setMessage(Component.literal(this.cleared == null ? "Clear list" : "Undo clear"));
             this.play.active = this.mine.active;
             this.mine.active &= this.amount.getValue().isEmpty() || number(this.amount) > 0;
         }
@@ -509,7 +623,11 @@ public final class BaritoneMenu extends Screen {
             graphics.text(this.font, fit(label.text.get(), this.x + this.w - label.x), label.x, label.y, label.color, false);
         }
         if (page == Page.MINE && this.rows.children().isEmpty()) {
-            graphics.textWithWordWrap(this.font, Component.literal("Your list is empty. Type names above, with commas in between, and press Enter. Spelling doesn't have to be right."),
+            graphics.textWithWordWrap(this.font, Component.literal(switch (this.mode) {
+                        case LIST -> "Your list is empty. Type names above, with commas in between, and press Enter. Spelling doesn't have to be right.";
+                        case LOAD -> presets().isEmpty() ? "No presets yet. Make a list and press Save preset." : "No preset is called that.";
+                        case SAVE -> "Type a name above and press Enter.";
+                    }),
                     this.x + PADDING, this.rows.getY() + PADDING, this.w - 2 * PADDING, MUTED, false);
         }
     }
