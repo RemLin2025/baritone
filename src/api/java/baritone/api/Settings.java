@@ -808,6 +808,23 @@ public final class Settings {
     public final Setting<Integer> smoothLookTicks = new Setting<>(8);
 
     /**
+     * Act more like a person: varied reaction times, glances at mobs, cliffs and caves, and routes that are good instead
+     * of perfect. Only has an effect in single player and in worlds that you host. Looking around needs {@link #smoothLook}.
+     */
+    public final Setting<Boolean> playerHabits = new Setting<>(true);
+
+    /**
+     * Which person {@link #playerHabits} acts like. The same number always has the same habits, 0 picks one from your
+     * account. Takes effect when you next join a world.
+     */
+    public final Setting<Long> habitSeed = new Setting<>(0L);
+
+    /**
+     * The key that opens Baritone's menu
+     */
+    public final Setting<String> menuKey = new Setting<>("b");
+
+    /**
      * When true, the player will remain with its existing look direction as often as possible.
      * Although, in some cases this can get it stuck, hence this setting to disable that behavior.
      */

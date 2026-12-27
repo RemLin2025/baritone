@@ -86,6 +86,7 @@ public class Baritone implements IBaritone {
     private final LookBehavior lookBehavior;
     private final InventoryBehavior inventoryBehavior;
     private final InputOverrideHandler inputOverrideHandler;
+    private final HabitBehavior habitBehavior;
 
     private final FollowProcess followProcess;
     private final MineProcess mineProcess;
@@ -96,6 +97,7 @@ public class Baritone implements IBaritone {
     private final FarmProcess farmProcess;
     private final InventoryPauserProcess inventoryPauserProcess;
     private final IElytraProcess elytraProcess;
+    private final RoutineProcess routineProcess;
 
     private final PathingControlManager pathingControlManager;
     private final SelectionManager selectionManager;
@@ -122,6 +124,7 @@ public class Baritone implements IBaritone {
 
         {
             this.lookBehavior         = this.registerBehavior(LookBehavior::new);
+            this.habitBehavior        = this.registerBehavior(HabitBehavior::new);
             this.pathingBehavior      = this.registerBehavior(PathingBehavior::new);
             this.inventoryBehavior    = this.registerBehavior(InventoryBehavior::new);
             this.inputOverrideHandler = this.registerBehavior(InputOverrideHandler::new);
@@ -140,6 +143,7 @@ public class Baritone implements IBaritone {
             this.inventoryPauserProcess  = this.registerProcess(InventoryPauserProcess::new);
             this.elytraProcess           = this.registerProcess(ElytraProcess::create);
             this.registerProcess(BackfillProcess::new);
+            this.routineProcess          = this.registerProcess(RoutineProcess::new);
         }
 
         this.worldProvider = new WorldProvider(this);
@@ -205,6 +209,14 @@ public class Baritone implements IBaritone {
     @Override
     public LookBehavior getLookBehavior() {
         return this.lookBehavior;
+    }
+
+    public HabitBehavior getHabitBehavior() {
+        return this.habitBehavior;
+    }
+
+    public RoutineProcess getRoutineProcess() {
+        return this.routineProcess;
     }
 
     @Override

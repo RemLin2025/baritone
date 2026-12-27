@@ -170,7 +170,7 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
                     // favoring only cares where you end up, not where you came from
                     // so look it up once per node instead of 22 times
                     if (neighbor.favor == 0) {
-                        neighbor.favor = favoring.calculate(hashCode);
+                        neighbor.favor = favoring.calculate(res.x, res.z, hashCode);
                     }
                     actionCost *= neighbor.favor;
                 }

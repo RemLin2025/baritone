@@ -17,16 +17,19 @@
 
 package baritone.utils.pathing;
 
+import baritone.Baritone;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Helper;
 import baritone.api.utils.IPlayerContext;
+import baritone.behavior.look.Habits;
 import baritone.pathing.movement.CalculationContext;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 
 public final class Favoring {
 
     private final Long2DoubleOpenHashMap favorings;
+    private final Habits habits; // may be null
 
     public Favoring(IPlayerContext ctx, IPath previous, CalculationContext context) {
         this(previous, context);
@@ -37,6 +40,7 @@ public final class Favoring {
     }
 
     public Favoring(IPath previous, CalculationContext context) { // create one just from previous path, no mob avoidances
+        habits = ((Baritone) context.baritone).getHabitBehavior().habits().orElse(null);
         favorings = new Long2DoubleOpenHashMap();
         favorings.defaultReturnValue(1.0D);
         double coeff = context.backtrackCostFavoringCoefficient;
@@ -46,10 +50,11 @@ public final class Favoring {
     }
 
     public boolean isEmpty() {
-        return favorings.isEmpty();
+        return favorings.isEmpty() && habits == null;
     }
 
-    public double calculate(long hash) {
-        return favorings.get(hash);
+    public double calculate(int x, int z, long hash) {
+        final double favor = favorings.get(hash);
+        return habits == null ? favor : favor * habits.routeCost(x, z);
     }
 }

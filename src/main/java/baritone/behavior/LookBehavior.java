@@ -73,7 +73,7 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
 
     @Override
     public void updateTarget(Rotation rotation, boolean blockInteract) {
-        this.target = new Target(rotation, Target.Mode.resolve(ctx, blockInteract));
+        this.target = new Target(rotation, Target.Mode.resolve(ctx, blockInteract), blockInteract);
     }
 
     @Override
@@ -108,6 +108,10 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
                     // same convention as peekRotation: equal to the current pitch means that the target doesn't care
                     final float pitch = this.target.rotation.getPitch();
                     this.cameraGoal = this.target.rotation.withPitch(pitch == ctx.playerRotations().getPitch() ? Math.clamp(pitch, -20f, 10f) : pitch);
+                    if (!this.target.blockInteract && !ctx.player().isFallFlying()) {
+                        // only the eyes wander, onPlayerRotationMove keeps the feet on the path
+                        baritone.getHabitBehavior().glance().ifPresent(glance -> this.cameraGoal = glance);
+                    }
                     glide();
                     return; // the server gets the same gliding rotation that the user sees
                 }
@@ -357,10 +361,12 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
 
         public final Rotation rotation;
         public final Mode mode;
+        public final boolean blockInteract;
 
-        public Target(Rotation rotation, Mode mode) {
+        public Target(Rotation rotation, Mode mode, boolean blockInteract) {
             this.rotation = rotation;
             this.mode = mode;
+            this.blockInteract = blockInteract;
         }
 
         enum Mode {
