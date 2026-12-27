@@ -56,7 +56,7 @@ public class RenderCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Fix glitched chunks";
+        return "Redraw chunks that look broken";
     }
 
     @Override

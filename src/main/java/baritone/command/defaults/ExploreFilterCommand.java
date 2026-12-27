@@ -72,7 +72,7 @@ public class ExploreFilterCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Explore chunks from a json";
+        return "Choose which chunks to explore from a file";
     }
 
     @Override

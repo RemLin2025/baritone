@@ -70,7 +70,7 @@ public class SurfaceCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Used to get out of caves, mines, ...";
+        return "Get out of a cave or mine";
     }
 
     @Override

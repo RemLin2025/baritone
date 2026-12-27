@@ -58,7 +58,7 @@ public class ExploreCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Explore things";
+        return "Explore new land, starting from a point";
     }
 
     @Override

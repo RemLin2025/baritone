@@ -46,7 +46,7 @@ public class GcCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Call System.gc()";
+        return "Free up unused memory";
     }
 
     @Override

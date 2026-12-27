@@ -62,7 +62,7 @@ public class MineCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Mine some blocks";
+        return "Find and mine the blocks that you name";
     }
 
     @Override

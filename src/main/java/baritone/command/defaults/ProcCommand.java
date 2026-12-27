@@ -68,7 +68,7 @@ public class ProcCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "View process state information";
+        return "Show what it is working on, for debugging";
     }
 
     @Override

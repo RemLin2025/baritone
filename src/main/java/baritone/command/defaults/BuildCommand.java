@@ -98,7 +98,7 @@ public class BuildCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Build a schematic";
+        return "Build a schematic file";
     }
 
     @Override

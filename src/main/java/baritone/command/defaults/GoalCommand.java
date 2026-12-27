@@ -81,7 +81,7 @@ public class GoalCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Set or clear the goal";
+        return "Set or clear the goal, without walking yet";
     }
 
     @Override

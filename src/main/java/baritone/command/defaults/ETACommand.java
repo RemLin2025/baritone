@@ -85,7 +85,7 @@ public class ETACommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "View the current ETA";
+        return "Show how long until it arrives";
     }
 
     @Override

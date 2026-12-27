@@ -201,7 +201,7 @@ public class ElytraCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "elytra time";
+        return "Fly with an elytra to the current goal";
     }
 
     @Override

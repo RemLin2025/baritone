@@ -96,7 +96,7 @@ public class TunnelCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Set a goal to tunnel in your current direction";
+        return "Dig a tunnel the way you are facing";
     }
 
     @Override

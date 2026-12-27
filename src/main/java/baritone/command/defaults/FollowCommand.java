@@ -120,7 +120,7 @@ public class FollowCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Follow entity things";
+        return "Follow players or other entities";
     }
 
     @Override

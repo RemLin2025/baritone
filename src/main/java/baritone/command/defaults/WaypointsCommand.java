@@ -343,7 +343,7 @@ public class WaypointsCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Manage waypoints";
+        return "Save places and go back to them";
     }
 
     @Override

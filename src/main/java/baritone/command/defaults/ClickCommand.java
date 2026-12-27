@@ -46,7 +46,7 @@ public class ClickCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Open click";
+        return "Pick where to go by clicking on the world";
     }
 
     @Override

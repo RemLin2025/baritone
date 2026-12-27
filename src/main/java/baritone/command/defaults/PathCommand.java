@@ -54,7 +54,7 @@ public class PathCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Start heading towards the goal";
+        return "Start walking to the goal";
     }
 
     @Override

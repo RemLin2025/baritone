@@ -55,7 +55,7 @@ public class BlacklistCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Blacklist closest block";
+        return "Skip the closest block that it is after";
     }
 
     @Override

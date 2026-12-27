@@ -46,7 +46,7 @@ public class RepackCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Re-cache chunks";
+        return "Scan the chunks around you again";
     }
 
     @Override

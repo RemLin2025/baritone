@@ -314,7 +314,7 @@ public class SelCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "WorldEdit-like commands";
+        return "Select an area, then fill, clear or copy it";
     }
 
     @Override

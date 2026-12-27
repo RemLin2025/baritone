@@ -825,6 +825,11 @@ public final class Settings {
     public final Setting<String> menuKey = new Setting<>("b");
 
     /**
+     * The list on the Mine page of Baritone's menu
+     */
+    public final Setting<List<Block>> menuMineList = new Setting<>(new ArrayList<>());
+
+    /**
      * When true, the player will remain with its existing look direction as often as possible.
      * Although, in some cases this can get it stuck, hence this setting to disable that behavior.
      */

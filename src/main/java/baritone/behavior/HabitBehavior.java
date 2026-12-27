@@ -23,8 +23,9 @@ import baritone.api.event.events.WorldEvent;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.behavior.look.Habits;
-import baritone.utils.BaritoneMenu;
+import baritone.utils.menu.BaritoneMenu;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Enemy;
@@ -45,7 +46,7 @@ public final class HabitBehavior extends Behavior {
     private final Random random = new Random();
     private Habits habits;
     private int ticks;
-    private boolean menuKeyWasDown;
+    private KeyMapping menuKey;
 
     // reacting
     private BlockPos lastClicked;
@@ -123,11 +124,16 @@ public final class HabitBehavior extends Behavior {
         } catch (IllegalArgumentException e) {
             return; // not a key, so the menu has none
         }
-        final boolean down = InputConstants.isKeyDown(key.getValue());
-        if (down && !this.menuKeyWasDown && ctx.minecraft().gui.screen() == null) {
+        // counts presses by itself, because a quick tap can begin and end between two ticks
+        if (this.menuKey == null) {
+            this.menuKey = new KeyMapping("Baritone menu", key.getValue(), KeyMapping.Category.MISC);
+        } else if (!this.menuKey.matches(key)) {
+            this.menuKey.setKey(key);
+            KeyMapping.resetMapping();
+        }
+        if (this.menuKey.consumeClick() && ctx.minecraft().gui.screen() == null) {
             ctx.minecraft().gui.setScreen(new BaritoneMenu(baritone));
         }
-        this.menuKeyWasDown = down;
     }
 
     /**

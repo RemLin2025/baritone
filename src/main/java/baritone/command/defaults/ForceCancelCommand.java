@@ -49,7 +49,7 @@ public class ForceCancelCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Force cancel";
+        return "Stop right away, when stop is not enough";
     }
 
     @Override

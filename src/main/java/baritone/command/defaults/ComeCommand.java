@@ -47,7 +47,7 @@ public class ComeCommand extends Command {
 
     @Override
     public String getShortDesc() {
-        return "Start heading towards your camera";
+        return "Walk to where your camera is";
     }
 
     @Override
