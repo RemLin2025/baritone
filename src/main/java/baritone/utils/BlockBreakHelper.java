@@ -20,8 +20,10 @@ package baritone.utils;
 import baritone.api.BaritoneAPI;
 import baritone.api.utils.IPlayerContext;
 import baritone.utils.accessor.IPlayerControllerMP;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
@@ -36,9 +38,11 @@ public final class BlockBreakHelper {
     private final IPlayerContext ctx;
     private boolean wasHitting;
     private int breakDelayTimer = 0;
+    private final BreakWatcher watcher;
 
     BlockBreakHelper(IPlayerContext ctx) {
         this.ctx = ctx;
+        this.watcher = new BreakWatcher(ctx);
     }
 
     public void stopBreakingBlock() {
@@ -51,11 +55,23 @@ public final class BlockBreakHelper {
     }
 
     public void tick(boolean isLeftClick) {
+        HitResult trace = ctx.objectMouseOver();
+        if (isLeftClick && breakDelayTimer <= 0 && trace instanceof BlockHitResult hit && trace.getType() == HitResult.Type.BLOCK) {
+            BlockPos pos = hit.getBlockPos().immutable();
+            BlockState before = ctx.world().getBlockState(pos);
+            hit(true, trace);
+            watcher.tick(pos, before);
+        } else {
+            hit(isLeftClick, trace);
+            watcher.tick(null, null);
+        }
+    }
+
+    private void hit(boolean isLeftClick, HitResult trace) {
         if (breakDelayTimer > 0) {
             breakDelayTimer--;
             return;
         }
-        HitResult trace = ctx.objectMouseOver();
         boolean isBlockTrace = trace != null && trace.getType() == HitResult.Type.BLOCK;
 
         if (isLeftClick && isBlockTrace) {

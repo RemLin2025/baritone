@@ -107,6 +107,10 @@ public class PathExecutor implements IPathExecutor, Helper {
                 ticksAway = 0;
                 return ctx.player().onGround();
             }
+            if (pathPosition >= path.length() - 1) { // the straight line led to the end
+                pathPosition = path.length();
+                return true;
+            }
         }
         Movement movement = (Movement) path.movements().get(pathPosition);
         BetterBlockPos whereAmI = ctx.playerFeet();

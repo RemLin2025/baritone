@@ -39,6 +39,7 @@ public class WorldData implements IWorldData {
     //public final MapData map;
     public final Path directory;
     public final DimensionType dimension;
+    public final UnbreakableBlocks unbreakable = new UnbreakableBlocks();
 
     WorldData(Path directory, DimensionType dimension, ResourceKey<Level> dimensionId) {
         this.directory = directory;

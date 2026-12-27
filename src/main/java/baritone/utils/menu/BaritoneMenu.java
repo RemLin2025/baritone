@@ -28,6 +28,8 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMeta;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.utils.SettingsUtil;
+import baritone.cache.UnbreakableBlocks;
+import baritone.cache.WorldData;
 import baritone.utils.menu.MenuWidgets.*;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -59,7 +61,7 @@ public final class BaritoneMenu extends Screen {
     private static final int SIDEBAR_WIDTH = 68;
 
     private enum Page {
-        MINE("Mine"), GO("Go"), DIG("Dig"), SETTINGS("Settings"), COMMANDS("Commands");
+        MINE("Mine"), GO("Go"), DIG("Dig"), BARRIERS("Barriers"), SETTINGS("Settings"), COMMANDS("Commands");
 
         private final String title;
 
@@ -150,6 +152,7 @@ public final class BaritoneMenu extends Screen {
             case MINE -> minePage();
             case GO -> goPage();
             case DIG -> digPage();
+            case BARRIERS -> barriersPage();
             case SETTINGS -> settingsPage();
             case COMMANDS -> commandsPage();
         }
@@ -182,7 +185,7 @@ public final class BaritoneMenu extends Screen {
         this.input.setValue(this.typed);
         this.input.setResponder(value -> {
             this.typed = value;
-            showMineRows();
+            showList();
         });
         this.submit = () -> {
             if (this.mode == Mode.SAVE) {
@@ -232,33 +235,47 @@ public final class BaritoneMenu extends Screen {
                 baritone.getRoutineProcess().start(wanted());
             }
         });
-        showMineRows();
+        showList();
     }
 
     private static List<Block> mineList() {
         return Baritone.settings().menuMineList.value;
     }
 
+    /**
+     * @return The list on this page
+     */
+    private static List<Block> list() {
+        return page == Page.BARRIERS ? Baritone.settings().blocksToDisallowBreaking.value : mineList();
+    }
+
     private static BlockOptionalMetaLookup wanted() {
         return new BlockOptionalMetaLookup(mineList().stream().map(BlockOptionalMeta::new).toList(), Baritone.settings().mineDropsConsiderSilkTouch.value);
     }
 
-    private void showMineRows() {
+    private void showList() {
         this.rows.clear();
         if (this.mode != Mode.LIST) {
             showPresets();
             return;
         }
         if (this.typed.isBlank()) {
-            for (BlockSearch.Kind kind : this.search.kindsOf(mineList())) {
+            for (BlockSearch.Kind kind : this.search.kindsOf(list())) {
                 final String was = this.typedAs.get(kind.blocks().get(0));
                 this.rows.add(new Row(kind.icon(), kind.name(), 0, was == null ? "" : "you typed \"" + was + "\"", TEXT, null, () -> {
                     final double scroll = this.rows.scrollAmount();
-                    final List<Block> blocks = new ArrayList<>(mineList());
+                    final List<Block> blocks = new ArrayList<>(list());
                     blocks.removeAll(kind.blocks());
-                    setMineList(blocks);
-                    showMineRows();
+                    setList(blocks);
+                    showList();
                     this.rows.setScrollAmount(scroll);
+                }));
+            }
+            if (page == Page.BARRIERS && !unbreakable().positions().isEmpty()) {
+                final int found = unbreakable().positions().size();
+                this.rows.add(new Row(null, "Found while digging", 0, found + (found == 1 ? " block" : " blocks") + " here", TEXT, null, () -> {
+                    unbreakable().forget();
+                    showList();
                 }));
             }
             return;
@@ -319,7 +336,7 @@ public final class BaritoneMenu extends Screen {
                 } else {
                     this.deleting = name;
                 }
-                showMineRows();
+                showList();
             }));
         }
         if (this.mode == Mode.LOAD && !wanted.isEmpty()) {
@@ -349,7 +366,7 @@ public final class BaritoneMenu extends Screen {
     /**
      * Moves what was typed to the list, except for what makes no sense, which stays to be fixed
      *
-     * @return Whether there is something to mine, and nothing to fix
+     * @return Whether there is something on the list, and nothing to fix
      */
     private boolean addTyped() {
         final StringJoiner unknown = new StringJoiner(", ");
@@ -360,13 +377,13 @@ public final class BaritoneMenu extends Screen {
             match.kinds().forEach(kind -> add(kind, match.corrected() ? match.typed() : null));
         }
         this.input.setValue(unknown.toString());
-        return unknown.length() == 0 && !mineList().isEmpty();
+        return unknown.length() == 0 && !list().isEmpty();
     }
 
     private void add(BlockSearch.Kind kind, String correctedFrom) {
-        final Set<Block> blocks = new LinkedHashSet<>(mineList());
+        final Set<Block> blocks = new LinkedHashSet<>(list());
         blocks.addAll(kind.blocks());
-        setMineList(new ArrayList<>(blocks));
+        setList(new ArrayList<>(blocks));
         if (correctedFrom != null) {
             this.typedAs.put(kind.blocks().get(0), correctedFrom);
         }
@@ -375,6 +392,40 @@ public final class BaritoneMenu extends Screen {
     private static void setMineList(List<Block> blocks) {
         Baritone.settings().menuMineList.value = blocks;
         SettingsUtil.save(Baritone.settings());
+    }
+
+    private static void setList(List<Block> blocks) {
+        if (page == Page.BARRIERS) {
+            Baritone.settings().blocksToDisallowBreaking.value = blocks;
+            SettingsUtil.save(Baritone.settings());
+        } else {
+            setMineList(blocks);
+        }
+    }
+
+    // Barriers
+
+    private void barriersPage() {
+        label(() -> "Baritone goes around these blocks", this.x, this.y, MUTED);
+        this.input = box(this.x, this.y + 12, this.w, "What not to break, such as: glass, planks", 4096);
+        this.input.setValue(this.typed);
+        this.input.setResponder(value -> {
+            this.typed = value;
+            showList();
+        });
+        this.submit = () -> {
+            if (this.rows.getSelected() != null) {
+                this.rows.getSelected().open();
+            } else {
+                addTyped();
+            }
+        };
+        this.rows = addRenderableWidget(new Rows(this.x, this.y + 32 + GAP, this.w, this.bottom - this.y - 32 - GAP));
+        showList();
+    }
+
+    private UnbreakableBlocks unbreakable() {
+        return ((WorldData) baritone.getPlayerContext().worldData()).unbreakable;
     }
 
     // Go
@@ -587,7 +638,7 @@ public final class BaritoneMenu extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         final GuiEventListener before = this.input;
         final boolean clicked = super.mouseClicked(event, doubleClick);
-        if (this.input != null && (this.input != before || page == Page.MINE && getFocused() == this.rows)) {
+        if (this.input != null && (this.input != before || (page == Page.MINE || page == Page.BARRIERS) && getFocused() == this.rows)) {
             setFocused(this.input); // to type right away on a new page, and to keep typing after choosing from the list
         }
         return clicked;
@@ -629,6 +680,10 @@ public final class BaritoneMenu extends Screen {
         }
         for (Label label : this.labels) {
             graphics.text(this.font, fit(label.text.get(), this.x + this.w - label.x), label.x, label.y, label.color, false);
+        }
+        if (page == Page.BARRIERS && this.rows.children().isEmpty()) {
+            graphics.textWithWordWrap(this.font, Component.literal("Your list is empty. Baritone already knows bedrock, and notices by itself when a block won't break."),
+                    this.x + PADDING, this.rows.getY() + PADDING, this.w - 2 * PADDING, MUTED, false);
         }
         if (page == Page.MINE && this.rows.children().isEmpty()) {
             graphics.textWithWordWrap(this.font, Component.literal(switch (this.mode) {

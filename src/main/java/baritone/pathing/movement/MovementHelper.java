@@ -73,6 +73,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         // same as the one below except the "is this block ever ok to break" bit is precomputed instead of a list scan every time
         return !context.bsi.worldBorder.canPlaceAt(x, z)
                 || context.precomputedData.neverBreak(context.bsi, state)
+                || context.bsi.isUnbreakable(x, y, z)
                 || avoidAdjacentBreaking(context.bsi, x, y + 1, z, true)
                 || avoidAdjacentBreaking(context.bsi, x + 1, y, z, false)
                 || avoidAdjacentBreaking(context.bsi, x - 1, y, z, false)
@@ -80,12 +81,21 @@ public interface MovementHelper extends ActionCosts, Helper {
                 || avoidAdjacentBreaking(context.bsi, x, y, z - 1, false);
     }
 
+    /**
+     * @return Whether it can't be broken at all, like bedrock, or what the user or the server doesn't let us break
+     */
+    static boolean isUnbreakable(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
+        return state.getDestroySpeed(null, null) < 0
+                || Baritone.settings().blocksToDisallowBreaking.value.contains(state.getBlock())
+                || bsi.isUnbreakable(x, y, z);
+    }
+
     static boolean avoidBreaking(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
         if (!bsi.worldBorder.canPlaceAt(x, z)) {
             return true;
         }
         Block b = state.getBlock();
-        return Baritone.settings().blocksToDisallowBreaking.value.contains(b)
+        return isUnbreakable(bsi, x, y, z, state)
                 || b == Blocks.ICE // ice becomes water, and water can mess up the path
                 || b instanceof InfestedBlock // obvious reasons
                 // call context.get directly with x,y,z. no need to make 5 new BlockPos for no reason

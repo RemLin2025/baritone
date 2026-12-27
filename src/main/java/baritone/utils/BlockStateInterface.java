@@ -23,6 +23,8 @@ import baritone.cache.CachedRegion;
 import baritone.cache.WorldData;
 import baritone.utils.accessor.IClientChunkProvider;
 import baritone.utils.pathing.BetterWorldBorder;
+import it.unimi.dsi.fastutil.longs.LongSet;
+import it.unimi.dsi.fastutil.longs.LongSets;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
@@ -45,6 +47,7 @@ public class BlockStateInterface {
 
     private final ClientChunkCache provider;
     private final WorldData worldData;
+    private final LongSet unbreakable;
     protected final Level world;
     public final BlockPos.MutableBlockPos isPassableBlockPos;
     public final BlockGetter access;
@@ -79,6 +82,7 @@ public class BlockStateInterface {
         this.world = ctx.world();
         this.worldBorder = new BetterWorldBorder(world.getWorldBorder());
         this.worldData = (WorldData) ctx.worldData();
+        this.unbreakable = worldData == null ? LongSets.EMPTY_SET : worldData.unbreakable.positions();
         if (copyLoadedChunks) {
             this.provider = ((IClientChunkProvider) world.getChunkSource()).createThreadSafeCopy();
         } else {
@@ -93,6 +97,13 @@ public class BlockStateInterface {
         this.maxY = minY + height - 1;
         this.isPassableBlockPos = new BlockPos.MutableBlockPos();
         this.access = new BlockStateInterfaceAccessWrapper(this);
+    }
+
+    /**
+     * @return Whether we tried and failed to break this one
+     */
+    public boolean isUnbreakable(int x, int y, int z) {
+        return !unbreakable.isEmpty() && unbreakable.contains(BlockPos.asLong(x, y, z));
     }
 
     // GameEventHandler builds a copying one of these every tick and this used to be allocated in the constructor
@@ -124,6 +135,7 @@ public class BlockStateInterface {
         this.world = null;
         this.worldBorder = worldBorder;
         this.worldData = null;
+        this.unbreakable = LongSets.EMPTY_SET;
         this.provider = null;
         this.useTheRealWorld = true;
         this.minY = minY;

@@ -242,7 +242,7 @@ public final class Settings {
     )));
 
     /**
-     * Blocks that Baritone is not allowed to break
+     * Blocks that Baritone is not allowed to break. Also the list on the Barriers page of its menu.
      */
     public final Setting<List<Block>> blocksToDisallowBreaking = new Setting<>(new ArrayList<>(
             // Leave Empty by Default
