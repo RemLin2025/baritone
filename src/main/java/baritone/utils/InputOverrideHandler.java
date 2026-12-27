@@ -20,10 +20,14 @@ package baritone.utils;
 import baritone.Baritone;
 import baritone.api.BaritoneAPI;
 import baritone.api.event.events.TickEvent;
+import baritone.api.process.IBaritoneProcess;
 import baritone.api.utils.IInputOverrideHandler;
 import baritone.api.utils.input.Input;
 import baritone.behavior.Behavior;
+import baritone.pathing.movement.MovementHelper;
 import net.minecraft.client.player.KeyboardInput;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -38,6 +42,8 @@ import java.util.Map;
  */
 public final class InputOverrideHandler extends Behavior implements IInputOverrideHandler {
 
+    private static final int HOLD_TICKS = 20; // enough to turn all the way around
+
     /**
      * Maps inputs to whether or not we are forcing their state down.
      */
@@ -45,6 +51,7 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
 
     private final BlockBreakHelper blockBreakHelper;
     private final BlockPlaceHelper blockPlaceHelper;
+    private int ticksSinceMining = HOLD_TICKS;
 
     public InputOverrideHandler(Baritone baritone) {
         super(baritone);
@@ -91,9 +98,11 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
             setInputForceState(Input.CLICK_RIGHT, false);
         }
         final boolean aimed = baritone.getLookBehavior().isAimOnTargetBlock();
-        final boolean left = aimed && isInputForcedDown(Input.CLICK_LEFT);
+        this.ticksSinceMining = isInputForcedDown(Input.CLICK_LEFT) ? 0 : this.ticksSinceMining + 1;
+        final boolean holding = isHoldingToMine();
+        final boolean left = holding || aimed && isInputForcedDown(Input.CLICK_LEFT);
         final boolean right = aimed && isInputForcedDown(Input.CLICK_RIGHT);
-        final boolean click = (left || right) && ctx.getSelectedBlock().map(pos -> baritone.getHabitBehavior().hasReacted(pos, right)).orElse(true);
+        final boolean click = holding || (left || right) && ctx.getSelectedBlock().map(pos -> baritone.getHabitBehavior().hasReacted(pos, right)).orElse(true);
         blockBreakHelper.tick(click && left);
         blockPlaceHelper.tick(click && right);
 
@@ -108,6 +117,30 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
         }
         // only set it if it was previously incorrect
         // gotta do it this way, or else it constantly thinks you're beginning a double tap W sprint lol
+    }
+
+    /**
+     * @see baritone.api.Settings#holdToMine
+     */
+    private boolean isHoldingToMine() {
+        if (!Baritone.settings().holdToMine.value || this.ticksSinceMining >= HOLD_TICKS || isInputForcedDown(Input.CLICK_RIGHT)) {
+            return false;
+        }
+        final IBaritoneProcess process = baritone.getPathingControlManager().mostRecentInControl().filter(IBaritoneProcess::isActive).orElse(null);
+        final BlockPos pos = ctx.getSelectedBlock().orElse(null);
+        if (pos == null || pos.getY() < ctx.playerFeet().y) {
+            return false;
+        }
+        if (process == baritone.getBuilderProcess()) {
+            return baritone.getBuilderProcess().isIncorrect(pos) && canMine(pos);
+        }
+        return (process == baritone.getExcavateProcess() || process == baritone.getMineProcess()) && canMine(pos);
+    }
+
+    private boolean canMine(BlockPos pos) {
+        final BlockState state = ctx.world().getBlockState(pos);
+        return !state.hasBlockEntity() && !Baritone.settings().blocksToAvoidBreaking.value.contains(state.getBlock())
+                && !MovementHelper.avoidBreaking(baritone.bsi, pos.getX(), pos.getY(), pos.getZ(), state);
     }
 
     private boolean inControl() {

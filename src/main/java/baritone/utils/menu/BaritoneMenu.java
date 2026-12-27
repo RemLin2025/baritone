@@ -553,11 +553,12 @@ public final class BaritoneMenu extends Screen {
         setting(1, "Smooth camera", "Turn gradually, without snapping", Baritone.settings().smoothLook);
         setting(2, "Free look", "Look around while it walks", Baritone.settings().freeLook);
         setting(3, "Jump while running", "Faster, but uses more food", Baritone.settings().sprintJumping);
-        setting(4, "Save tools", "Stop before a tool breaks", Baritone.settings().itemSaver);
+        setting(4, "Hold to mine", "Also breaks blocks in between", Baritone.settings().holdToMine);
+        setting(5, "Save tools", "Stop before a tool breaks", Baritone.settings().itemSaver);
     }
 
     private void setting(int row, String label, String detail, Settings.Setting<Boolean> setting) {
-        addRenderableWidget(new Switch(this.x, this.y + row * (28 + GAP), this.w, label, detail, () -> setting.value, () -> {
+        addRenderableWidget(new Switch(this.x, this.y + row * 30, this.w, label, detail, () -> setting.value, () -> {
             setting.value = !setting.value;
             SettingsUtil.save(Baritone.settings());
         }));

@@ -399,6 +399,13 @@ public final class Settings {
     public final Setting<Boolean> sprintJumping = new Setting<>(true);
 
     /**
+     * Keep the mine button down while turning from one block to the next, like many players do. Also breaks what the
+     * crosshair passes on the way, except for the floor, containers, {@link #blocksToDisallowBreaking} and anything next
+     * to lava or water. When building or clearing an area, only what has to go.
+     */
+    public final Setting<Boolean> holdToMine = new Setting<>(false);
+
+    /**
      * Cross open ground in a straight line at any angle, instead of only in the 8 directions that paths are made of
      */
     public final Setting<Boolean> straightLines = new Setting<>(true);

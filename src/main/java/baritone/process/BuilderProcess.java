@@ -251,6 +251,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return schematic != null;
     }
 
+    /**
+     * @return Whether there's something at this position that shouldn't be there
+     */
+    public boolean isIncorrect(BlockPos pos) {
+        return incorrectPositions != null && incorrectPositions.contains(new BetterBlockPos(pos));
+    }
+
     public BlockState placeAt(int x, int y, int z, BlockState current) {
         if (!isActive()) {
             return null;
