@@ -17,7 +17,10 @@
 
 package baritone.utils.player;
 
+import baritone.api.BaritoneAPI;
+import baritone.api.IBaritone;
 import baritone.api.utils.IPlayerController;
+import baritone.api.utils.Rotation;
 import baritone.utils.accessor.IPlayerControllerMP;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -31,6 +34,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 
+import java.util.function.Supplier;
 
 /**
  * Implementation of {@link IPlayerController} that chains to the primary player controller's methods
@@ -79,12 +83,34 @@ public final class BaritonePlayerController implements IPlayerController {
     @Override
     public InteractionResult processRightClickBlock(LocalPlayer player, Level world, InteractionHand hand, BlockHitResult result) {
         // primaryplayercontroller is always in a ClientWorld so this is ok
-        return mc.gameMode.useItemOn(player, hand, result);
+        return withAim(player, () -> mc.gameMode.useItemOn(player, hand, result));
     }
 
     @Override
     public InteractionResult processRightClick(LocalPlayer player, Level world, InteractionHand hand) {
-        return mc.gameMode.useItem(player, hand);
+        return withAim(player, () -> mc.gameMode.useItem(player, hand));
+    }
+
+    /**
+     * Item use reads the entity's rotation (buckets, fireworks, block facing), which isn't where Baritone is aiming when
+     * the camera is separate from the aim.
+     */
+    private static InteractionResult withAim(LocalPlayer player, Supplier<InteractionResult> use) {
+        final IBaritone baritone = BaritoneAPI.getProvider().getBaritoneForPlayer(player);
+        if (baritone == null) {
+            return use.get();
+        }
+        final Rotation aim = baritone.getPlayerContext().playerRotations();
+        final float yaw = player.getYRot();
+        final float pitch = player.getXRot();
+        player.setYRot(aim.getYaw());
+        player.setXRot(aim.getPitch());
+        try {
+            return use.get();
+        } finally {
+            player.setYRot(yaw);
+            player.setXRot(pitch);
+        }
     }
 
     @Override

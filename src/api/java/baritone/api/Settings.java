@@ -778,7 +778,7 @@ public final class Settings {
     /**
      * Move without having to force the client-sided rotations
      */
-    public final Setting<Boolean> freeLook = new Setting<>(true);
+    public final Setting<Boolean> freeLook = new Setting<>(false);
 
     /**
      * Break and place blocks without having to force the client-sided rotations. Requires {@link #freeLook}.
@@ -788,20 +788,21 @@ public final class Settings {
     /**
      * Automatically elytra fly without having to force the client-sided rotations.
      */
-    public final Setting<Boolean> elytraFreeLook = new Setting<>(true);
+    public final Setting<Boolean> elytraFreeLook = new Setting<>(false);
 
     /**
-     * Forces the client-sided yaw rotation to an average of the last {@link #smoothLookTicks} of server-sided rotations.
+     * Glide the camera toward where Baritone is aiming instead of snapping it there. Only the camera is smoothed: the
+     * aim itself stays exact, so pathing, mining and placing are unaffected. Does nothing while free look holds the camera still.
      */
-    public final Setting<Boolean> smoothLook = new Setting<>(false);
+    public final Setting<Boolean> smoothLook = new Setting<>(true);
 
     /**
      * Same as {@link #smoothLook} but for elytra flying.
      */
-    public final Setting<Boolean> elytraSmoothLook = new Setting<>(false);
+    public final Setting<Boolean> elytraSmoothLook = new Setting<>(true);
 
     /**
-     * The number of ticks to average across for {@link #smoothLook};
+     * How gently the camera turns for {@link #smoothLook}. It trails the aim by about half this many ticks; 0 snaps.
      */
     public final Setting<Integer> smoothLookTicks = new Setting<>(5);
 

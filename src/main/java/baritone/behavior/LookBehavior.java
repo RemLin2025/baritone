@@ -26,10 +26,10 @@ import baritone.api.event.events.*;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.Rotation;
 import baritone.behavior.look.ForkableRandom;
+import baritone.behavior.look.SmoothAxis;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.util.Mth;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.Optional;
 
 public final class LookBehavior extends Behavior implements ILookBehavior {
@@ -53,14 +53,19 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
 
     private final AimProcessor processor;
 
-    private final Deque<Float> smoothYawBuffer;
-    private final Deque<Float> smoothPitchBuffer;
+    /**
+     * Where the visible camera is easing to, or {@code null} when the camera belongs to the user.
+     *
+     * @see Settings#smoothLook
+     */
+    private Rotation cameraGoal;
+    private final SmoothAxis cameraYaw = new SmoothAxis();
+    private final SmoothAxis cameraPitch = new SmoothAxis();
+    private long lastFrameNanos;
 
     public LookBehavior(Baritone baritone) {
         super(baritone);
         this.processor = new AimProcessor(baritone.getPlayerContext());
-        this.smoothYawBuffer = new ArrayDeque<>();
-        this.smoothPitchBuffer = new ArrayDeque<>();
     }
 
     @Override
@@ -84,6 +89,7 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
     public void onPlayerUpdate(PlayerUpdateEvent event) {
 
         if (this.target == null) {
+            this.cameraGoal = null;
             return;
         }
 
@@ -98,27 +104,16 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
                 final Rotation actual = this.processor.peekRotation(this.target.rotation);
                 ctx.player().setYRot(actual.getYaw());
                 ctx.player().setXRot(actual.getPitch());
+                // the target's yaw leaves out the per tick random jitter, which would make the camera shake
+                this.cameraGoal = this.target.mode == Target.Mode.SMOOTH ? new Rotation(this.target.rotation.getYaw(), actual.getPitch()) : null;
                 break;
             }
             case POST: {
                 // Reset the player's rotations back to their original values
                 if (this.prevRotation != null) {
-                    this.smoothYawBuffer.addLast(this.target.rotation.getYaw());
-                    while (this.smoothYawBuffer.size() > Baritone.settings().smoothLookTicks.value) {
-                        this.smoothYawBuffer.removeFirst();
-                    }
-                    this.smoothPitchBuffer.addLast(this.target.rotation.getPitch());
-                    while (this.smoothPitchBuffer.size() > Baritone.settings().smoothLookTicks.value) {
-                        this.smoothPitchBuffer.removeFirst();
-                    }
-                    if (this.target.mode == Target.Mode.SERVER) {
+                    if (this.target.mode != Target.Mode.CLIENT) {
                         ctx.player().setYRot(this.prevRotation.getYaw());
                         ctx.player().setXRot(this.prevRotation.getPitch());
-                    } else if (ctx.player().isFallFlying() ? Baritone.settings().elytraSmoothLook.value : Baritone.settings().smoothLook.value) {
-                        ctx.player().setYRot((float) this.smoothYawBuffer.stream().mapToDouble(d -> d).average().orElse(this.prevRotation.getYaw()));
-                        if (ctx.player().isFallFlying()) {
-                            ctx.player().setXRot((float) this.smoothPitchBuffer.stream().mapToDouble(d -> d).average().orElse(this.prevRotation.getPitch()));
-                        }
                     }
                     //ctx.player().xRotO = prevRotation.getPitch();
                     //ctx.player().yRotO = prevRotation.getYaw();
@@ -131,6 +126,22 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
             default:
                 break;
         }
+    }
+
+    @Override
+    public void onRenderPass(RenderEvent event) {
+        final long now = System.nanoTime();
+        final double dt = Math.min((now - this.lastFrameNanos) / 1e9, 0.1); // don't lurch after a lag spike
+        this.lastFrameNanos = now;
+        if (this.cameraGoal == null || ctx.player() == null) {
+            this.cameraYaw.reset();
+            this.cameraPitch.reset();
+            return;
+        }
+        final double lag = Baritone.settings().smoothLookTicks.value / 40.0; // averaging n ticks trails by n / 2 ticks
+        final double yaw = this.cameraYaw.step(Mth.wrapDegrees(this.cameraGoal.getYaw() - ctx.player().getYRot()), lag, dt);
+        final double pitch = this.cameraPitch.step(this.cameraGoal.getPitch() - ctx.player().getXRot(), lag, dt);
+        ctx.player().turn(yaw / 0.15, pitch / 0.15); // same call as real mouse movement, which scales by 0.15
     }
 
     @Override
@@ -149,6 +160,7 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
     public void onWorldEvent(WorldEvent event) {
         this.serverRotation = null;
         this.target = null;
+        this.cameraGoal = null;
     }
 
     public void pig() {
@@ -159,10 +171,10 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
     }
 
     public Optional<Rotation> getEffectiveRotation() {
-        if (Baritone.settings().freeLook.value) {
+        if (Baritone.settings().freeLook.value || Baritone.settings().smoothLook.value || Baritone.settings().elytraSmoothLook.value) {
             return Optional.ofNullable(this.serverRotation);
         }
-        // If freeLook isn't on, just defer to the player's actual rotations
+        // If the camera is never separate from the aim, just defer to the player's actual rotations
         return Optional.empty();
     }
 
@@ -329,11 +341,22 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
             SERVER,
 
             /**
+             * Like {@link #SERVER}, but the player's camera eases toward the rotation instead of staying put
+             */
+            SMOOTH,
+
+            /**
              * Rotation will remain unaffected on both the client and server
              */
             NONE;
 
             static Mode resolve(IPlayerContext ctx, boolean blockInteract) {
+                final Mode mode = resolveUnsmoothed(ctx, blockInteract);
+                final boolean smooth = ctx.player().isFallFlying() ? Baritone.settings().elytraSmoothLook.value : Baritone.settings().smoothLook.value;
+                return smooth && mode == CLIENT ? SMOOTH : mode;
+            }
+
+            private static Mode resolveUnsmoothed(IPlayerContext ctx, boolean blockInteract) {
                 final Settings settings = Baritone.settings();
                 final boolean antiCheat = settings.antiCheatCompatibility.value;
                 final boolean blockFreeLook = settings.blockFreeLook.value;
