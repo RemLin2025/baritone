@@ -804,7 +804,7 @@ public final class Settings {
     /**
      * How gently the camera turns for {@link #smoothLook}. It trails the aim by about half this many ticks; 0 snaps.
      */
-    public final Setting<Integer> smoothLookTicks = new Setting<>(5);
+    public final Setting<Integer> smoothLookTicks = new Setting<>(8);
 
     /**
      * When true, the player will remain with its existing look direction as often as possible.
