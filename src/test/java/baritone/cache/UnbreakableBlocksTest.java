@@ -27,11 +27,13 @@ public class UnbreakableBlocksTest {
     @Test
     public void skipsMoreAroundTheMoreInARow() {
         final UnbreakableBlocks blocks = new UnbreakableBlocks();
-        assertFalse(blocks.cameBack(BlockPos.ZERO, pos -> true)); // once can be a hiccup
+        assertFalse(blocks.cameBack(BlockPos.ZERO, pos -> true)); // can be a hiccup
+        assertFalse(blocks.cameBack(BlockPos.ZERO, pos -> true));
         assertTrue(blocks.positions().isEmpty());
         assertTrue(blocks.cameBack(BlockPos.ZERO, pos -> true));
         assertEquals(1, blocks.positions().size());
-        // no second try now, and only the same kind around it
+        // one try less now, and only the same kind around it
+        assertFalse(blocks.cameBack(new BlockPos(10, 0, 0), pos -> pos.getY() == 0));
         assertTrue(blocks.cameBack(new BlockPos(10, 0, 0), pos -> pos.getY() == 0));
         assertEquals(1 + 9, blocks.positions().size());
         blocks.broke();

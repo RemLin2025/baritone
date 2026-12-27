@@ -54,6 +54,10 @@ public final class BlockBreakHelper {
         }
     }
 
+    public void shortenDelay() {
+        breakDelayTimer = Math.min(breakDelayTimer, 2); // with none at all, the server can't keep up and puts blocks back
+    }
+
     public void tick(boolean isLeftClick) {
         HitResult trace = ctx.objectMouseOver();
         if (isLeftClick && breakDelayTimer <= 0 && trace instanceof BlockHitResult hit && trace.getType() == HitResult.Type.BLOCK) {

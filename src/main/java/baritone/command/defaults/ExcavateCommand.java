@@ -63,7 +63,7 @@ public class ExcavateCommand extends Command {
     @Override
     public List<String> getLongDesc() {
         return Arrays.asList(
-                "The excavate command stands still to mine everything in reach beside and above you, then moves forward the way you were facing and repeats.",
+                "The excavate command mines everything up to 3 blocks beside and above you, moves a little forward the way you were facing and repeats. It is the fastest way to mine a lot of blocks.",
                 "",
                 "When it uncovers one of the blocks that you name, it mines the whole vein and comes back.",
                 "",

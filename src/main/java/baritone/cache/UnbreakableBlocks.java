@@ -17,6 +17,8 @@
 
 package baritone.cache;
 
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.BlockPos;
@@ -32,7 +34,7 @@ public final class UnbreakableBlocks {
 
     // replaced and never changed, because path searches read it from their own threads
     private volatile LongSet positions = new LongOpenHashSet();
-    private final LongSet triedOnce = new LongOpenHashSet();
+    private final Long2IntMap tries = new Long2IntOpenHashMap();
     private int inARow;
 
     public LongSet positions() {
@@ -40,12 +42,12 @@ public final class UnbreakableBlocks {
     }
 
     /**
-     * The block came back after we broke it. That can be a hiccup, so the first one gets a second try.
+     * The block came back after we broke it. That can be a hiccup, so it gets another try, and the first one gets two.
      *
      * @return Whether it's unbreakable from now on
      */
     public boolean cameBack(BlockPos pos, Predicate<BlockPos> same) {
-        if (this.inARow == 0 && this.triedOnce.add(pos.asLong())) {
+        if (this.tries.merge(pos.asLong(), 1, Integer::sum) < (this.inARow == 0 ? 3 : 2)) {
             return false;
         }
         add(pos, same);
@@ -80,7 +82,7 @@ public final class UnbreakableBlocks {
 
     public void forget() {
         this.positions = new LongOpenHashSet();
-        this.triedOnce.clear();
+        this.tries.clear();
         this.inARow = 0;
     }
 }

@@ -37,6 +37,8 @@ import java.util.Optional;
 
 public final class LookBehavior extends Behavior implements ILookBehavior {
 
+    private static final int FLICK_TICKS = 2;
+
     /**
      * The current look target, may be {@code null}.
      */
@@ -161,7 +163,9 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
             this.cameraPitch.reset();
             return;
         }
-        final double lag = Baritone.settings().smoothLookTicks.value / 40.0; // averaging n ticks trails by n / 2 ticks
+        // mining everything means turning for every block, so those are quick flicks
+        final int ticks = Math.min(Baritone.settings().smoothLookTicks.value, baritone.getExcavateProcess().isActive() ? FLICK_TICKS : Integer.MAX_VALUE);
+        final double lag = ticks / 40.0; // averaging n ticks trails by n / 2 ticks
         final double yaw = this.cameraYaw.step(Mth.wrapDegrees(this.cameraGoal.getYaw() - ctx.player().getYRot()), lag, dt);
         final double pitch = this.cameraPitch.step(this.cameraGoal.getPitch() - ctx.player().getXRot(), lag, dt);
         ctx.player().turn(yaw / 0.15, pitch / 0.15); // same call as real mouse movement, which scales by 0.15

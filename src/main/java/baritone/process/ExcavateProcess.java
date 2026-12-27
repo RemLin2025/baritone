@@ -23,6 +23,7 @@ import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.*;
 import baritone.api.utils.input.Input;
+import baritone.behavior.HabitBehavior;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.MovementHelper;
 import baritone.utils.BaritoneProcessHelper;
@@ -39,14 +40,16 @@ import java.util.*;
 import java.util.function.Predicate;
 
 /**
- * Stands still and mines everything in reach, except for the floor, then takes a few steps forward and does it again.
- * Leaves the tunnel to mine whole veins of what the user is after.
+ * Mines everything up to 3 blocks away, except for the floor, then takes a few steps forward and does it again. Made to
+ * mine as many blocks as possible, so it turns as little as possible and skips what takes long. Leaves the tunnel to mine
+ * whole veins of what the user is after.
  */
 public final class ExcavateProcess extends BaritoneProcessHelper {
 
-    private static final int STEP = 4; // about as far as we can reach, so that not much is left in between
+    private static final int RADIUS = 3;
+    private static final int STEP = 2;
     private static final int MAX_VEIN = 200; // more than that is what the ground is made of
-    private static final int MAX_BREAK_TICKS = 400; // like obsidian without the right pickaxe
+    private static final int MAX_BREAK_TICKS = 160; // more than stone by hand, like obsidian
     private static final int MAX_FAILURES = 4;
     private static final int LOOT_TICKS = 40;
     private static final double LOOT_RANGE = 10;
@@ -66,7 +69,6 @@ public final class ExcavateProcess extends BaritoneProcessHelper {
     private int lootTicks;
 
     private BlockPos target;
-    private BlockPos last;
     private int targetTicks; // left to break it
 
     public ExcavateProcess(Baritone baritone) {
@@ -109,14 +111,13 @@ public final class ExcavateProcess extends BaritoneProcessHelper {
             if (this.targetTicks <= 0) {
                 this.skipped.add(this.target); // the server doesn't let us, or something is in the way
             }
-            this.last = this.target;
             this.target = null;
         }
         if (this.target == null) {
             findVeins(context);
             this.target = choose(context, this.vein).orElse(null);
             if (this.target == null && this.vein.isEmpty() && loot().isEmpty() && atStation()) {
-                this.target = choose(context, around(0)).orElse(null);
+                this.target = choose(context, box()).orElse(null);
                 if (this.target == null) {
                     this.station = this.station.relative(this.direction, STEP);
                     this.failures = 0;
@@ -125,10 +126,8 @@ public final class ExcavateProcess extends BaritoneProcessHelper {
             aimAt(context, this.target);
         }
         if (this.target != null) {
-            // while turning, take what's in the way if it's just as near
-            final Vec3 eyes = ctx.playerHead();
-            ctx.getSelectedBlock().filter(pos -> !pos.equals(this.target) && pos.getY() >= ctx.playerFeet().y && wanted(context, pos)
-                    && pos.distToCenterSqr(eyes) <= this.target.distToCenterSqr(eyes)).ifPresent(pos -> aimAt(context, pos));
+            // while turning, take what's in the way
+            ctx.getSelectedBlock().filter(pos -> !pos.equals(this.target) && isInBox(pos) && wanted(context, pos)).ifPresent(pos -> aimAt(context, pos));
         }
         if (this.target != null) {
             final Optional<Rotation> aim = RotationUtils.reachable(ctx, this.target);
@@ -148,6 +147,9 @@ public final class ExcavateProcess extends BaritoneProcessHelper {
 
     private void mine(Rotation aim) {
         baritone.getLookBehavior().updateTarget(aim, true);
+        if (HabitBehavior.isOwnWorld(baritone)) { // elsewhere we mine at the speed that the game allows
+            baritone.getInputOverrideHandler().getBlockBreakHelper().shortenDelay();
+        }
         MovementHelper.switchToBestToolFor(ctx, ctx.world().getBlockState(this.target));
         if (ctx.isLookingAt(this.target) || ctx.playerRotations().isReallyCloseTo(aim)) {
             baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, true);
@@ -209,6 +211,17 @@ public final class ExcavateProcess extends BaritoneProcessHelper {
         return Optional.ofNullable(closest);
     }
 
+    private boolean isInBox(BlockPos pos) {
+        final BlockPos from = pos.subtract(ctx.playerFeet());
+        final int ahead = from.getX() * this.direction.getStepX() + from.getZ() * this.direction.getStepZ();
+        // not much behind us, to move on sooner. what we just walked past is there.
+        return from.getY() >= 0 && from.getY() <= RADIUS && Math.abs(from.getX()) <= RADIUS && Math.abs(from.getZ()) <= RADIUS && ahead >= -1;
+    }
+
+    private List<BlockPos> box() {
+        return around(0).stream().filter(this::isInBox).toList();
+    }
+
     /**
      * @param below How far under the feet to start
      */
@@ -222,16 +235,17 @@ public final class ExcavateProcess extends BaritoneProcessHelper {
     }
 
     /**
-     * @return The next one to mine from here: beside us or above, and close to the last one, so that we don't turn much
+     * @return The next one to mine from here: the one that we have to turn the least for
      */
     private Optional<BlockPos> choose(CalculationContext context, Collection<BlockPos> candidates) {
         final BlockPos feet = ctx.playerFeet();
         final Vec3 eyes = ctx.playerHead();
+        final Vec3 look = RotationUtils.calcLookDirectionFromRotation(ctx.playerRotations());
         final double reach = ctx.playerController().getBlockReachDistance() + 1;
         return candidates.stream()
-                .filter(pos -> pos.distToCenterSqr(eyes) < reach * reach && !pos.equals(feet.below()) && wanted(context, pos))
+                .filter(pos -> pos.distToCenterSqr(eyes) < reach * reach && !pos.equals(feet.below()) && isExposed(context, pos) && wanted(context, pos))
                 .sorted(Comparator.comparingDouble((BlockPos pos) -> pos.equals(feet) || pos.equals(feet.above()) ? -1 // it fell on us
-                        : pos.distToCenterSqr(eyes) + (this.last == null ? 0 : 2 * pos.distSqr(this.last))))
+                        : 1 - Vec3.atCenterOf(pos).subtract(eyes).normalize().dot(look)))
                 .filter(pos -> RotationUtils.reachable(ctx, pos).isPresent())
                 .findFirst();
     }
@@ -248,6 +262,10 @@ public final class ExcavateProcess extends BaritoneProcessHelper {
         return breakTicks(context, pos) < MAX_BREAK_TICKS; // infinite next to lava and water
     }
 
+    private static boolean isExposed(CalculationContext context, BlockPos pos) {
+        return Arrays.stream(Direction.values()).anyMatch(side -> MovementHelper.isTransparent(context.bsi.get0(pos.relative(side)).getBlock()));
+    }
+
     private static double breakTicks(CalculationContext context, BlockPos pos) {
         return MovementHelper.getMiningDurationTicks(context, pos.getX(), pos.getY(), pos.getZ(), context.bsi.get0(pos), false);
     }
@@ -256,7 +274,7 @@ public final class ExcavateProcess extends BaritoneProcessHelper {
         this.vein.removeIf(pos -> !this.ores.has(context.bsi.get0(pos)) || !wanted(context, pos));
         for (BlockPos pos : around(3)) { // the floor stays, but not the ore in it
             if (!this.ores.has(context.bsi.get0(pos)) || this.vein.contains(pos) || this.notVein.contains(pos) || !wanted(context, pos)
-                    || Arrays.stream(Direction.values()).noneMatch(side -> MovementHelper.isTransparent(context.bsi.get0(pos.relative(side)).getBlock()))) {
+                    || !isExposed(context, pos)) {
                 continue; // nothing we can see
             }
             final Set<BlockPos> found = connected(pos, near -> this.ores.has(context.bsi.get0(near)), MAX_VEIN);
@@ -301,7 +319,6 @@ public final class ExcavateProcess extends BaritoneProcessHelper {
         this.ores = null;
         this.errand = null;
         this.target = null;
-        this.last = null;
         this.failures = 0;
         this.lootTicks = 0;
         this.vein.clear();
