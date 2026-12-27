@@ -106,10 +106,12 @@ public class MovementFall extends Movement {
                 return state.setStatus(MovementStatus.UNREACHABLE);
             }
 
+            if (!ctx.player().onGround()) {
+                // look down for the whole fall, a smooth turn can't finish in the few ticks that the ground is in reach
+                targetRotation = new Rotation(toDest.getYaw(), 90.0F);
+            }
             if (ctx.player().position().y - dest.getY() < ctx.playerController().getBlockReachDistance() && !ctx.player().onGround()) {
                 ctx.player().getInventory().setSelectedSlot(ctx.player().getInventory().findSlotMatchingItem(STACK_BUCKET_WATER));
-
-                targetRotation = new Rotation(toDest.getYaw(), 90.0F);
 
                 if (ctx.isLookingAt(dest) || ctx.isLookingAt(dest.below())) {
                     state.setInput(Input.CLICK_RIGHT, true);

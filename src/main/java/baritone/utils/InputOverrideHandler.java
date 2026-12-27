@@ -90,8 +90,9 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
         if (isInputForcedDown(Input.CLICK_LEFT)) {
             setInputForceState(Input.CLICK_RIGHT, false);
         }
-        blockBreakHelper.tick(isInputForcedDown(Input.CLICK_LEFT));
-        blockPlaceHelper.tick(isInputForcedDown(Input.CLICK_RIGHT));
+        final boolean aimed = baritone.getLookBehavior().isAimOnTargetBlock();
+        blockBreakHelper.tick(aimed && isInputForcedDown(Input.CLICK_LEFT));
+        blockPlaceHelper.tick(aimed && isInputForcedDown(Input.CLICK_RIGHT));
 
         if (inControl()) {
             if (ctx.player().input.getClass() != PlayerMovementInput.class) {

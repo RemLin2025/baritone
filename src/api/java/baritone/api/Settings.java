@@ -791,8 +791,9 @@ public final class Settings {
     public final Setting<Boolean> elytraFreeLook = new Setting<>(false);
 
     /**
-     * Glide the camera toward where Baritone is aiming instead of snapping it there. Only the camera is smoothed: the
-     * aim itself stays exact, so pathing, mining and placing are unaffected. Does nothing while free look holds the camera still.
+     * Glide the camera toward where Baritone is aiming instead of snapping it there. Servers and other players see the
+     * same gliding turn. Walking still follows the path exactly, but mining and placing wait for the crosshair to
+     * arrive, so they are a little slower. Does nothing while free look holds the camera still.
      */
     public final Setting<Boolean> smoothLook = new Setting<>(true);
 
@@ -802,7 +803,7 @@ public final class Settings {
     public final Setting<Boolean> elytraSmoothLook = new Setting<>(true);
 
     /**
-     * How gently the camera turns for {@link #smoothLook}. It trails the aim by about half this many ticks; 0 snaps.
+     * How gently the camera turns for {@link #smoothLook}. It trails the target by about half this many ticks; 0 snaps.
      */
     public final Setting<Integer> smoothLookTicks = new Setting<>(8);
 

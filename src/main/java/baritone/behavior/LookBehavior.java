@@ -24,11 +24,14 @@ import baritone.api.behavior.look.IAimProcessor;
 import baritone.api.behavior.look.ITickableAimProcessor;
 import baritone.api.event.events.*;
 import baritone.api.utils.IPlayerContext;
+import baritone.api.utils.RayTraceUtils;
 import baritone.api.utils.Rotation;
 import baritone.behavior.look.ForkableRandom;
 import baritone.behavior.look.SmoothAxis;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 import java.util.Optional;
 
@@ -54,14 +57,14 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
     private final AimProcessor processor;
 
     /**
-     * Where the visible camera is easing to, or {@code null} when the camera belongs to the user.
+     * Where the camera, and with it the aim sent to the server, is easing to. {@code null} when not smoothing.
      *
      * @see Settings#smoothLook
      */
     private Rotation cameraGoal;
     private final SmoothAxis cameraYaw = new SmoothAxis();
     private final SmoothAxis cameraPitch = new SmoothAxis();
-    private long lastFrameNanos;
+    private long lastGlideNanos;
 
     public LookBehavior(Baritone baritone) {
         super(baritone);
@@ -90,6 +93,7 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
 
         if (this.target == null) {
             this.cameraGoal = null;
+            glide();
             return;
         }
 
@@ -100,12 +104,19 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
                     return;
                 }
 
+                if (this.target.mode == Target.Mode.SMOOTH) {
+                    // same convention as peekRotation: equal to the current pitch means that the target doesn't care
+                    final float pitch = this.target.rotation.getPitch();
+                    this.cameraGoal = this.target.rotation.withPitch(pitch == ctx.playerRotations().getPitch() ? Math.clamp(pitch, -20f, 10f) : pitch);
+                    glide();
+                    return; // the server gets the same gliding rotation that the user sees
+                }
+
+                this.cameraGoal = null;
                 this.prevRotation = new Rotation(ctx.player().getYRot(), ctx.player().getXRot());
                 final Rotation actual = this.processor.peekRotation(this.target.rotation);
                 ctx.player().setYRot(actual.getYaw());
                 ctx.player().setXRot(actual.getPitch());
-                // the target's yaw leaves out the per tick random jitter, which would make the camera shake
-                this.cameraGoal = this.target.mode == Target.Mode.SMOOTH ? new Rotation(this.target.rotation.getYaw(), actual.getPitch()) : null;
                 break;
             }
             case POST: {
@@ -130,9 +141,17 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
 
     @Override
     public void onRenderPass(RenderEvent event) {
+        glide();
+    }
+
+    /**
+     * Turns the player toward {@link #cameraGoal} by however much time has passed. Called every frame so it looks smooth,
+     * and every tick so that it keeps turning while nothing is being rendered.
+     */
+    private void glide() {
         final long now = System.nanoTime();
-        final double dt = Math.min((now - this.lastFrameNanos) / 1e9, 0.1); // don't lurch after a lag spike
-        this.lastFrameNanos = now;
+        final double dt = Math.min((now - this.lastGlideNanos) / 1e9, 0.1); // don't lurch after a lag spike
+        this.lastGlideNanos = now;
         if (this.cameraGoal == null || ctx.player() == null) {
             this.cameraYaw.reset();
             this.cameraPitch.reset();
@@ -142,6 +161,21 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
         final double yaw = this.cameraYaw.step(Mth.wrapDegrees(this.cameraGoal.getYaw() - ctx.player().getYRot()), lag, dt);
         final double pitch = this.cameraPitch.step(this.cameraGoal.getPitch() - ctx.player().getXRot(), lag, dt);
         ctx.player().turn(yaw / 0.15, pitch / 0.15); // same call as real mouse movement, which scales by 0.15
+    }
+
+    /**
+     * A smooth turn takes a few ticks, and some callers click without checking where the crosshair is yet.
+     *
+     * @return Whether the crosshair has reached the block that the current target is aimed at
+     */
+    public boolean isAimOnTargetBlock() {
+        if (this.target == null || this.target.mode != Target.Mode.SMOOTH) {
+            return true;
+        }
+        final HitResult wanted = RayTraceUtils.rayTraceTowards(ctx.player(), this.target.rotation, ctx.playerController().getBlockReachDistance());
+        final HitResult actual = ctx.objectMouseOver();
+        return wanted instanceof BlockHitResult && actual instanceof BlockHitResult
+                && ((BlockHitResult) wanted).getBlockPos().equals(((BlockHitResult) actual).getBlockPos());
     }
 
     @Override
@@ -341,7 +375,7 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
             SERVER,
 
             /**
-             * Like {@link #SERVER}, but the player's camera eases toward the rotation instead of staying put
+             * Like {@link #CLIENT}, but easing toward the rotation over a few ticks instead of setting it at once
              */
             SMOOTH,
 
