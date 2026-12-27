@@ -50,6 +50,7 @@ public final class DefaultCommands {
                 new GcCommand(baritone),
                 new InvertCommand(baritone),
                 new TunnelCommand(baritone),
+                new ExcavateCommand(baritone),
                 new RenderCommand(baritone),
                 new FarmCommand(baritone),
                 new FollowCommand(baritone),

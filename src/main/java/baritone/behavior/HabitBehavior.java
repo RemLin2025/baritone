@@ -149,7 +149,9 @@ public final class HabitBehavior extends Behavior {
         if (!pos.equals(this.lastClicked) || place != this.lastWasPlace) {
             // the next block in a row is expected, so that's quicker
             final boolean expected = place == this.lastWasPlace && this.ticks - this.lastClickTick < 20;
-            this.waitTicks = Habits.vary(this.habits.reaction / (expected ? 2 : 1), this.random);
+            // and when mining everything the button just stays down
+            this.waitTicks = expected && !place && baritone.getExcavateProcess().isActive() ? 0
+                    : Habits.vary(this.habits.reaction / (expected ? 2 : 1), this.random);
             this.lastClicked = pos;
             this.lastWasPlace = place;
         }

@@ -98,6 +98,7 @@ public class Baritone implements IBaritone {
     private final InventoryPauserProcess inventoryPauserProcess;
     private final IElytraProcess elytraProcess;
     private final RoutineProcess routineProcess;
+    private final ExcavateProcess excavateProcess;
 
     private final PathingControlManager pathingControlManager;
     private final SelectionManager selectionManager;
@@ -144,6 +145,7 @@ public class Baritone implements IBaritone {
             this.elytraProcess           = this.registerProcess(ElytraProcess::create);
             this.registerProcess(BackfillProcess::new);
             this.routineProcess          = this.registerProcess(RoutineProcess::new);
+            this.excavateProcess         = this.registerProcess(ExcavateProcess::new);
         }
 
         this.worldProvider = new WorldProvider(this);
@@ -217,6 +219,10 @@ public class Baritone implements IBaritone {
 
     public RoutineProcess getRoutineProcess() {
         return this.routineProcess;
+    }
+
+    public ExcavateProcess getExcavateProcess() {
+        return this.excavateProcess;
     }
 
     @Override

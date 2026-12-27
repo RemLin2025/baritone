@@ -445,7 +445,7 @@ public final class BaritoneMenu extends Screen {
             corner1 = null;
             corner2 = null;
         }
-        final int below = this.y + 88;
+        final int below = this.y + 80;
         final int half = (this.w - GAP) / 2;
         label(() -> "Clear an area, corner to corner", this.x, below, TEXT);
         button(this.x, below + 13, half, corner1 == null ? "Set corner 1 here" : "1: " + spaced(corner1), Style.QUIET, () -> {
@@ -469,6 +469,14 @@ public final class BaritoneMenu extends Screen {
             }
         });
         clear[0].active = ready;
+
+        button(this.x, below + 64, this.w, "Mine everything around me", Style.QUIET, () -> {
+            onClose();
+            run("stop");
+            baritone.getExcavateProcess().excavate(wanted());
+        });
+        final String veins = this.search.kindsOf(mineList()).stream().map(BlockSearch.Kind::name).collect(Collectors.joining(", "));
+        label(() -> veins.isEmpty() ? "To follow veins, list ores under Mine" : "Follows veins of " + veins, this.x, below + 87, MUTED);
     }
 
     private void cornersChanged() {
