@@ -526,7 +526,7 @@ public final class BaritoneMenu extends Screen {
             run("stop");
             baritone.getExcavateProcess().excavate();
         });
-        label(() -> "Every block, moving the way you face", this.x, below + 87, MUTED);
+        label(() -> "Clears the 3x3 around you, walks ahead, repeats", this.x, below + 87, MUTED);
     }
 
     private void cornersChanged() {

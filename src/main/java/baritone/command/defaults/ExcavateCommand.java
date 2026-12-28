@@ -54,7 +54,7 @@ public class ExcavateCommand extends Command {
     @Override
     public List<String> getLongDesc() {
         return Arrays.asList(
-                "The excavate command mines everything around you, whatever it is: first the 3x3 that you stand in, then up to 3 blocks to each side and above. Then it moves a little forward, the way you were facing, and repeats.",
+                "The excavate command mines everything in the 3x3 around you, 3 blocks high, whatever it is. Then it walks 3 blocks forward, the way you were facing, and repeats.",
                 "",
                 "Usage:",
                 "> excavate"

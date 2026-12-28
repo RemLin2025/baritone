@@ -42,14 +42,12 @@ import java.util.*;
 import java.util.stream.IntStream;
 
 /**
- * Mines everything up to 3 blocks away, except for the floor and starting with what's right around the player, then takes
- * a few steps forward and does it again. Made to mine as many blocks as possible, so it doesn't care what they are, turns
- * as little as possible and skips what takes long.
+ * Mines the 3x3 around the player, 3 high and without the floor, then walks to the next 3x3 and does it again. Made to mine
+ * as many blocks as possible, so it doesn't care what they are, turns as little as possible and skips what takes long.
  */
 public final class ExcavateProcess extends BaritoneProcessHelper {
 
-    private static final int RADIUS = 3;
-    private static final int STEP = 2;
+    private static final int STEP = 3; // right to the next 3x3
     private static final int MAX_BREAK_TICKS = 160; // more than stone by hand, like obsidian
     private static final int MAX_FAILURES = 4;
 
@@ -110,8 +108,7 @@ public final class ExcavateProcess extends BaritoneProcessHelper {
         }
         if (this.target != null) {
             // while turning, take what's in the way
-            ctx.getSelectedBlock().filter(pos -> !pos.equals(this.target) && isInBox(pos) && wanted(context, pos)
-                    && (isClose(pos) || !isClose(this.target))).ifPresent(pos -> aimAt(context, pos.immutable()));
+            ctx.getSelectedBlock().filter(pos -> !pos.equals(this.target) && isInBox(pos) && wanted(context, pos)).ifPresent(pos -> aimAt(context, pos.immutable()));
             final Optional<Rotation> aim = RotationUtils.reachable(ctx, this.target);
             if (aim.isPresent()) {
                 mine(aim.get());
@@ -140,7 +137,7 @@ public final class ExcavateProcess extends BaritoneProcessHelper {
 
     private PathingCommand walk() {
         // when there's no way to the exact spot, maybe the ground goes up or down there
-        final Goal goal = this.failures == 0 ? new GoalBlock(this.station) : new GoalComposite(IntStream.rangeClosed(-RADIUS, RADIUS)
+        final Goal goal = this.failures == 0 ? new GoalBlock(this.station) : new GoalComposite(IntStream.rangeClosed(-STEP, STEP)
                 .mapToObj(up -> new GoalBlock(this.station.above(up))).toArray(Goal[]::new));
         return new PathingCommand(goal, PathingCommandType.REVALIDATE_GOAL_AND_PATH);
     }
@@ -167,36 +164,29 @@ public final class ExcavateProcess extends BaritoneProcessHelper {
     }
 
     /**
-     * @return Whether it's in the 3x3 around us, which comes first
+     * @return Whether it's in the 3x3 around us, the only thing we mine while standing still
      */
-    private boolean isClose(BlockPos pos) {
+    public boolean isInBox(BlockPos pos) {
         final BlockPos from = pos.subtract(ctx.playerFeet());
-        return Math.abs(from.getX()) <= 1 && Math.abs(from.getZ()) <= 1 && from.getY() <= 2;
-    }
-
-    private boolean isInBox(BlockPos pos) {
-        final BlockPos from = pos.subtract(ctx.playerFeet());
-        final int ahead = from.getX() * this.direction.getStepX() + from.getZ() * this.direction.getStepZ();
-        // not much behind us, to move on sooner. what we just walked past is there.
-        return from.getY() >= 0 && from.getY() <= RADIUS && Math.abs(from.getX()) <= RADIUS && Math.abs(from.getZ()) <= RADIUS && ahead >= -1;
+        return Math.abs(from.getX()) <= 1 && Math.abs(from.getZ()) <= 1 && from.getY() >= 0 && from.getY() <= 2;
     }
 
     /**
-     * @return The next one to mine from here, or null: the closest ones first, and then what we have to turn the least for
+     * @return The next one to mine from here, or null: what we have to turn the least for
      */
     private BlockPos choose(CalculationContext context) {
         final BlockPos feet = ctx.playerFeet();
         final Vec3 eyes = ctx.playerHead();
         final Vec3 look = RotationUtils.calcLookDirectionFromRotation(ctx.playerRotations());
         final List<BlockPos> candidates = new ArrayList<>();
-        for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-RADIUS, 0, -RADIUS), feet.offset(RADIUS, RADIUS, RADIUS))) {
-            if (isInBox(pos) && isExposed(context, pos) && wanted(context, pos)) {
+        for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-1, 0, -1), feet.offset(1, 2, 1))) {
+            if (isExposed(context, pos) && wanted(context, pos)) {
                 candidates.add(pos.immutable());
             }
         }
         return candidates.stream()
                 .sorted(Comparator.comparingDouble((BlockPos pos) -> pos.equals(feet) || pos.equals(feet.above()) ? -1 // it fell on us
-                        : (isClose(pos) ? 0 : 2) + 1 - Vec3.atCenterOf(pos).subtract(eyes).normalize().dot(look)))
+                        : 1 - Vec3.atCenterOf(pos).subtract(eyes).normalize().dot(look)))
                 .filter(pos -> RotationUtils.reachable(ctx, pos).isPresent())
                 .findFirst().orElse(null);
     }

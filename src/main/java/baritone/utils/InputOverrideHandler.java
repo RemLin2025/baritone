@@ -134,7 +134,7 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
         if (process == baritone.getBuilderProcess()) {
             return baritone.getBuilderProcess().isIncorrect(pos) && canMine(pos);
         }
-        return (process == baritone.getExcavateProcess() || process == baritone.getMineProcess()) && canMine(pos);
+        return (process == baritone.getExcavateProcess() && baritone.getExcavateProcess().isInBox(pos) || process == baritone.getMineProcess()) && canMine(pos);
     }
 
     private boolean canMine(BlockPos pos) {
