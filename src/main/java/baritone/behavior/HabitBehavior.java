@@ -23,6 +23,7 @@ import baritone.api.event.events.WorldEvent;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.behavior.look.Habits;
+import baritone.behavior.look.Hand;
 import baritone.utils.menu.BaritoneMenu;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
@@ -45,6 +46,7 @@ public final class HabitBehavior extends Behavior {
 
     private final Random random = new Random();
     private Habits habits;
+    private final Hand hand;
     private int ticks;
     private KeyMapping menuKey;
 
@@ -65,6 +67,7 @@ public final class HabitBehavior extends Behavior {
 
     public HabitBehavior(Baritone baritone) {
         super(baritone);
+        this.hand = new Hand(baritone.getPlayerContext(), this.random);
     }
 
     /**
@@ -86,6 +89,20 @@ public final class HabitBehavior extends Behavior {
             this.habits = new Habits(seed != 0 ? seed : ctx.player().getUUID().getLeastSignificantBits());
         }
         return Optional.of(this.habits);
+    }
+
+    /**
+     * @return How this player moves the mouse, or empty like {@link #habits()}
+     */
+    public Optional<Hand> hand() {
+        return habits().map(h -> this.hand);
+    }
+
+    /**
+     * @return Ticks until jumping again after landing. Usually a moment, and now and then they just run for a bit.
+     */
+    public int jumpDelay() {
+        return habits().isEmpty() ? 0 : this.random.nextInt(6) == 0 ? Habits.vary(15, this.random) : this.random.nextInt(4);
     }
 
     @Override

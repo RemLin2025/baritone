@@ -95,6 +95,7 @@ final class BreakWatcher {
             }
         }
         if (pos == null) {
+            this.hitting = null; // letting go means starting over
             return;
         }
         if (!pos.equals(this.hitting) || before.getBlock() != this.block) {

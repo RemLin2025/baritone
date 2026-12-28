@@ -27,6 +27,7 @@ import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.RayTraceUtils;
 import baritone.api.utils.Rotation;
 import baritone.behavior.look.ForkableRandom;
+import baritone.behavior.look.Hand;
 import baritone.behavior.look.SmoothAxis;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.util.Mth;
@@ -37,7 +38,7 @@ import java.util.Optional;
 
 public final class LookBehavior extends Behavior implements ILookBehavior {
 
-    private static final int FLICK_TICKS = 5;
+    private static final int FLICK_TICKS = 7;
 
     /**
      * The current look target, may be {@code null}.
@@ -109,7 +110,11 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
                 if (this.target.mode == Target.Mode.SMOOTH) {
                     // same convention as peekRotation: equal to the current pitch means that the target doesn't care
                     final float pitch = this.target.rotation.getPitch();
-                    this.cameraGoal = this.target.rotation.withPitch(pitch == ctx.playerRotations().getPitch() ? Math.clamp(pitch, -20f, 10f) : pitch);
+                    final boolean anyPitch = pitch == ctx.playerRotations().getPitch();
+                    this.cameraGoal = this.target.rotation.withPitch(anyPitch ? Math.clamp(pitch, -20f, 10f) : pitch);
+                    if (!ctx.player().isFallFlying()) {
+                        baritone.getHabitBehavior().hand().ifPresent(hand -> this.cameraGoal = hand.aim(this.cameraGoal, this.target.blockInteract, anyPitch));
+                    }
                     if (!this.target.blockInteract && !ctx.player().isFallFlying()) {
                         // only the eyes wander, onPlayerRotationMove keeps the feet on the path
                         baritone.getHabitBehavior().glance().ifPresent(glance -> this.cameraGoal = glance);
@@ -166,8 +171,9 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
         // mining everything means turning for every block, so those are quick flicks
         final int ticks = Math.min(Baritone.settings().smoothLookTicks.value, baritone.getExcavateProcess().isActive() ? FLICK_TICKS : Integer.MAX_VALUE);
         final double lag = ticks / 40.0; // averaging n ticks trails by n / 2 ticks
-        final double yaw = this.cameraYaw.step(Mth.wrapDegrees(this.cameraGoal.getYaw() - ctx.player().getYRot()), lag, dt);
-        final double pitch = this.cameraPitch.step(this.cameraGoal.getPitch() - ctx.player().getXRot(), lag, dt);
+        final Optional<Hand> hand = baritone.getHabitBehavior().hand();
+        final double yaw = this.cameraYaw.step(Mth.wrapDegrees(this.cameraGoal.getYaw() - ctx.player().getYRot()), lag * hand.map(Hand::pace).orElse(1.0), dt);
+        final double pitch = this.cameraPitch.step(this.cameraGoal.getPitch() - ctx.player().getXRot(), lag * hand.map(Hand::pitchPace).orElse(1.0), dt);
         ctx.player().turn(yaw / 0.15, pitch / 0.15); // same call as real mouse movement, which scales by 0.15
     }
 

@@ -24,6 +24,7 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
+import baritone.behavior.look.Hand;
 import baritone.pathing.movement.MovementHelper;
 import baritone.utils.BlockStateInterface;
 import net.minecraft.core.BlockPos;
@@ -45,7 +46,7 @@ public final class Beeline {
 
     static final int NONE = Integer.MIN_VALUE;
     // the player is 0.3 to each side. new lines keep some distance, so that drifting a little doesn't end them
-    private static final double HITBOX = 0.3, ROOM = 0.4;
+    private static final double HITBOX = 0.3, ROOM = 0.4, WIDE = 1.2;
     private static final double STEP = 0.25;
     private static final double JUMP_LENGTH = 6; // with the slide after landing
     private static final double STEP_UP_DISTANCE = 1.6; // far enough to be a block up when we get there
@@ -79,6 +80,8 @@ public final class Beeline {
     private Vec3 movedTo = Vec3.ZERO;
     private int movedTick;
     private int giveUpUntil;
+    private int jumpFrom;
+    private float steer; // degrees off the straight line
 
     public Beeline(Baritone baritone) {
         this.baritone = baritone;
@@ -112,6 +115,9 @@ public final class Beeline {
                 run(canSprint, false);
             }
             return position;
+        }
+        if (this.airTicks > 0) {
+            this.jumpFrom = this.ticks + baritone.getHabitBehavior().jumpDelay();
         }
         this.airTicks = 0;
         if (this.target != null) {
@@ -157,8 +163,11 @@ public final class Beeline {
         final Scan ahead = scan(ground, this.target, HITBOX, JUMP_LENGTH);
         final boolean stepUp = ahead.stepUp < STEP_UP_DISTANCE || ctx.player().horizontalCollision;
         // a fall of 3 doesn't hurt, and a jump adds a little over 1 to it
-        final boolean forSpeed = Baritone.settings().sprintJumping.value && canSprint && ctx.player().isSprinting()
+        final boolean forSpeed = Baritone.settings().sprintJumping.value && this.ticks >= this.jumpFrom && canSprint && ctx.player().isSprinting()
                 && left > JUMP_LENGTH && ahead.lowest >= ctx.playerFeet().y - 1;
+        // nobody runs in a perfect line, but only where there's room for it on both sides
+        this.steer = left > JUMP_LENGTH && scan(ground, this.target, WIDE, JUMP_LENGTH).reached >= JUMP_LENGTH
+                ? baritone.getHabitBehavior().hand().map(Hand::steer).orElse(0f) : 0;
         run(canSprint, stepUp || forSpeed);
         return position;
     }
@@ -167,7 +176,7 @@ public final class Beeline {
         baritone.getInputOverrideHandler().clearAllKeys();
         final double dx = this.target.x + 0.5 - ctx.player().getX();
         final double dz = this.target.z + 0.5 - ctx.player().getZ();
-        baritone.getLookBehavior().updateTarget(new Rotation((float) Math.toDegrees(Math.atan2(dz, dx)) - 90, ctx.playerRotations().getPitch()), false);
+        baritone.getLookBehavior().updateTarget(new Rotation((float) Math.toDegrees(Math.atan2(dz, dx)) - 90 + this.steer, ctx.playerRotations().getPitch()), false);
         baritone.getInputOverrideHandler().setInputForceState(Input.MOVE_FORWARD, true);
         baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, jump);
         if (!canSprint) {

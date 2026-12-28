@@ -818,11 +818,11 @@ public final class Settings {
     /**
      * How gently the camera turns for {@link #smoothLook}. It trails the target by about half this many ticks; 0 snaps.
      */
-    public final Setting<Integer> smoothLookTicks = new Setting<>(8);
+    public final Setting<Integer> smoothLookTicks = new Setting<>(12);
 
     /**
-     * Act more like a person: varied reaction times, glances at mobs, cliffs and caves, and routes that are good instead
-     * of perfect. Only has an effect in single player and in worlds that you host. Looking around needs {@link #smoothLook}.
+     * Act more like a person: varied reaction times, aim and steering that aren't exact, glances at mobs, cliffs and
+     * caves, and routes that are good instead of perfect. Only has an effect in single player and in worlds that you host. Looking around needs {@link #smoothLook}.
      */
     public final Setting<Boolean> playerHabits = new Setting<>(true);
 
