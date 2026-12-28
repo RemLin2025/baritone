@@ -15,18 +15,15 @@
  * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+
 package baritone.command.defaults;
 
 import baritone.Baritone;
 import baritone.api.IBaritone;
 import baritone.api.command.Command;
 import baritone.api.command.argument.IArgConsumer;
-import baritone.api.command.datatypes.ForBlockOptionalMeta;
 import baritone.api.command.exception.CommandException;
-import baritone.api.utils.BlockOptionalMeta;
-import baritone.api.utils.BlockOptionalMetaLookup;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
@@ -39,20 +36,14 @@ public class ExcavateCommand extends Command {
 
     @Override
     public void execute(String label, IArgConsumer args) throws CommandException {
-        final List<BlockOptionalMeta> ores = new ArrayList<>();
-        while (args.hasAny()) {
-            ores.add(args.getDatatypeFor(ForBlockOptionalMeta.INSTANCE));
-        }
-        ((Baritone) baritone).getExcavateProcess().excavate(new BlockOptionalMetaLookup(ores, Baritone.settings().mineDropsConsiderSilkTouch.value));
+        args.requireMax(0);
         logDirect("Mining everything around");
+        ((Baritone) baritone).getExcavateProcess().excavate();
     }
 
     @Override
-    public Stream<String> tabComplete(String label, IArgConsumer args) throws CommandException {
-        while (args.has(2)) {
-            args.getDatatypeFor(ForBlockOptionalMeta.INSTANCE);
-        }
-        return args.tabCompleteDatatype(ForBlockOptionalMeta.INSTANCE);
+    public Stream<String> tabComplete(String label, IArgConsumer args) {
+        return Stream.empty();
     }
 
     @Override
@@ -63,16 +54,10 @@ public class ExcavateCommand extends Command {
     @Override
     public List<String> getLongDesc() {
         return Arrays.asList(
-                "The excavate command mines everything up to 3 blocks beside and above you, moves a little forward the way you were facing and repeats. It is the fastest way to mine a lot of blocks.",
-                "",
-                "When it uncovers one of the blocks that you name, it mines the whole vein and comes back.",
+                "The excavate command mines everything around you, whatever it is: first the 3x3 that you stand in, then up to 3 blocks to each side and above. Then it moves a little forward, the way you were facing, and repeats.",
                 "",
                 "Usage:",
-                "> excavate - Mine everything around.",
-                "> excavate <blocks...> - Also follow veins of these blocks.",
-                "",
-                "Examples:",
-                "> excavate diamond_ore deepslate_diamond_ore"
+                "> excavate"
         );
     }
 }

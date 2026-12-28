@@ -37,7 +37,7 @@ import java.util.Optional;
 
 public final class LookBehavior extends Behavior implements ILookBehavior {
 
-    private static final int FLICK_TICKS = 2;
+    private static final int FLICK_TICKS = 5;
 
     /**
      * The current look target, may be {@code null}.

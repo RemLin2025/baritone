@@ -524,10 +524,9 @@ public final class BaritoneMenu extends Screen {
         button(this.x, below + 64, this.w, "Mine everything around me", Style.QUIET, () -> {
             onClose();
             run("stop");
-            baritone.getExcavateProcess().excavate(wanted());
+            baritone.getExcavateProcess().excavate();
         });
-        final String veins = this.search.kindsOf(mineList()).stream().map(BlockSearch.Kind::name).collect(Collectors.joining(", "));
-        label(() -> veins.isEmpty() ? "To follow veins, list ores under Mine" : "Follows veins of " + veins, this.x, below + 87, MUTED);
+        label(() -> "Every block, moving the way you face", this.x, below + 87, MUTED);
     }
 
     private void cornersChanged() {
