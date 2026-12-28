@@ -103,7 +103,7 @@ public final class HabitBehavior extends Behavior {
         }
         this.ticks++;
         checkMenuKey();
-        if (habits().isEmpty() || !baritone.getPathingControlManager().mostRecentInControl().isPresent()) {
+        if (habits().isEmpty() || !baritone.getPathingControlManager().mostRecentInControl().isPresent() || baritone.getExcavateProcess().isActive()) {
             stopGlancing();
             return;
         }

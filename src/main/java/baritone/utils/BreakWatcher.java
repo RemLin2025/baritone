@@ -23,21 +23,26 @@ import baritone.cache.UnbreakableBlocks;
 import baritone.cache.WorldData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 
 /**
- * Notices blocks that don't break: the server puts them back, or they take much longer than they should.
+ * Notices blocks that don't break: the server puts them or something else back, or they take much longer than they should.
  */
 final class BreakWatcher {
 
-    private static final int COMES_BACK_WITHIN = 40; // ticks, for a slow connection
+    private static final int COMES_BACK_WITHIN = 100; // ticks. some servers take a moment. much later it's a mine that refills, which is fine to mine again
     private static final int NO_PROGRESS = 20; // ticks
 
     private record Broken(Block block, int tick) {}
@@ -75,8 +80,11 @@ final class BreakWatcher {
         while (each.hasNext()) {
             final Map.Entry<BlockPos, Broken> entry = each.next();
             final Block was = entry.getValue().block;
-            if (is(entry.getKey(), was)) {
+            if (isBack(entry.getKey(), was)) {
                 each.remove();
+                if (isMadeByLava(entry.getKey())) {
+                    continue;
+                }
                 final boolean first = !unbreakable.isInARow();
                 if (unbreakable.cameBack(entry.getKey(), near -> is(near, was)) && first) {
                     tell(entry.getKey(), was);
@@ -96,7 +104,7 @@ final class BreakWatcher {
             this.progress = 0;
         }
         if (!is(pos, this.block)) {
-            if (!refills(pos)) {
+            if (!isSomethingFalling(pos)) {
                 this.broken.put(pos, new Broken(this.block, this.ticks));
             }
             this.hitting = null;
@@ -119,18 +127,25 @@ final class BreakWatcher {
     }
 
     /**
-     * Gravel falls into its place, and lava and water make new stone
+     * @return Whether there's the same block again, or another one that we didn't place
      */
-    private boolean refills(BlockPos pos) {
-        if (this.block instanceof FallingBlock || !this.level.getFluidState(pos).isEmpty()) {
-            return true;
-        }
-        for (Direction side : Direction.values()) {
-            if (!this.level.getFluidState(pos.relative(side)).isEmpty()) {
-                return true;
-            }
-        }
-        return false;
+    private boolean isBack(BlockPos pos, Block was) {
+        final BlockState now = this.level.getBlockState(pos);
+        return now.is(was) || !now.canBeReplaced() && !ctx.player().isHolding(now.getBlock().asItem());
+    }
+
+    private boolean isMadeByLava(BlockPos pos) {
+        final BlockState now = this.level.getBlockState(pos);
+        return (now.is(Blocks.COBBLESTONE) || now.is(Blocks.STONE) || now.is(Blocks.OBSIDIAN) || now.is(Blocks.BASALT))
+                && Arrays.stream(Direction.values()).anyMatch(side -> this.level.getFluidState(pos.relative(side)).is(FluidTags.LAVA));
+    }
+
+    /**
+     * @return Whether gravel or the like is about to land there
+     */
+    private boolean isSomethingFalling(BlockPos pos) {
+        return this.level.getBlockState(pos.above()).getBlock() instanceof FallingBlock
+                || !this.level.getEntitiesOfClass(FallingBlockEntity.class, new AABB(pos).expandTowards(0, 16, 0)).isEmpty();
     }
 
     private static void tell(BlockPos pos, Block block) {

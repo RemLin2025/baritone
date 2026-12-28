@@ -42,12 +42,12 @@ public final class UnbreakableBlocks {
     }
 
     /**
-     * The block came back after we broke it. That can be a hiccup, so it gets another try, and the first one gets two.
+     * The block came back after we broke it. That can be a hiccup, so the first one gets another try.
      *
      * @return Whether it's unbreakable from now on
      */
     public boolean cameBack(BlockPos pos, Predicate<BlockPos> same) {
-        if (this.tries.merge(pos.asLong(), 1, Integer::sum) < (this.inARow == 0 ? 3 : 2)) {
+        if (this.tries.merge(pos.asLong(), 1, Integer::sum) < (this.inARow == 0 ? 2 : 1)) {
             return false;
         }
         add(pos, same);

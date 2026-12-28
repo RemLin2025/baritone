@@ -36,14 +36,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.*;
 import java.util.stream.IntStream;
 
 /**
  * Mines the 3x3 around the player, 3 high and without the floor, then walks to the next 3x3 and does it again. Made to mine
- * as many blocks as possible, so it doesn't care what they are, turns as little as possible and skips what takes long.
+ * as many blocks as possible, so it doesn't care what they are, always goes around in the same order and skips what takes long.
  */
 public final class ExcavateProcess extends BaritoneProcessHelper {
 
@@ -107,8 +106,6 @@ public final class ExcavateProcess extends BaritoneProcessHelper {
             }
         }
         if (this.target != null) {
-            // while turning, take what's in the way
-            ctx.getSelectedBlock().filter(pos -> !pos.equals(this.target) && isInBox(pos) && wanted(context, pos)).ifPresent(pos -> aimAt(context, pos.immutable()));
             final Optional<Rotation> aim = RotationUtils.reachable(ctx, this.target);
             if (aim.isPresent()) {
                 mine(aim.get());
@@ -172,23 +169,32 @@ public final class ExcavateProcess extends BaritoneProcessHelper {
     }
 
     /**
-     * @return The next one to mine from here, or null: what we have to turn the least for
+     * @return The next one to mine from here, or null
      */
     private BlockPos choose(CalculationContext context) {
-        final BlockPos feet = ctx.playerFeet();
-        final Vec3 eyes = ctx.playerHead();
-        final Vec3 look = RotationUtils.calcLookDirectionFromRotation(ctx.playerRotations());
-        final List<BlockPos> candidates = new ArrayList<>();
-        for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-1, 0, -1), feet.offset(1, 2, 1))) {
-            if (isExposed(context, pos) && wanted(context, pos)) {
-                candidates.add(pos.immutable());
-            }
-        }
-        return candidates.stream()
-                .sorted(Comparator.comparingDouble((BlockPos pos) -> pos.equals(feet) || pos.equals(feet.above()) ? -1 // it fell on us
-                        : 1 - Vec3.atCenterOf(pos).subtract(eyes).normalize().dot(look)))
-                .filter(pos -> RotationUtils.reachable(ctx, pos).isPresent())
+        return order(ctx.playerFeet(), this.direction).stream()
+                .filter(pos -> isExposed(context, pos) && wanted(context, pos) && RotationUtils.reachable(ctx, pos).isPresent())
                 .findFirst().orElse(null);
+    }
+
+    /**
+     * @return The 3x3: first what fell on us and what's above us, then once around from behind, up and down, so that every
+     * block is next to the one before it and the camera makes a single sweep
+     */
+    static List<BlockPos> order(BlockPos feet, Direction ahead) {
+        final List<BlockPos> order = new ArrayList<>(List.of(feet, feet.above(), feet.above(2)));
+        final Direction right = ahead.getClockWise();
+        final BlockPos behind = feet.relative(ahead, -1);
+        final BlockPos front = feet.relative(ahead);
+        boolean down = true;
+        for (BlockPos column : List.of(behind, behind.relative(right, -1), feet.relative(right, -1), front.relative(right, -1),
+                front, front.relative(right), feet.relative(right), behind.relative(right))) {
+            for (int i = 0; i < 3; i++) {
+                order.add(column.above(down ? 2 - i : i));
+            }
+            down = !down;
+        }
+        return order;
     }
 
     private boolean wanted(CalculationContext context, BlockPos pos) {
